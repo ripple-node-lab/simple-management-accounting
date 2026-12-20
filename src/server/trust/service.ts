@@ -149,6 +149,8 @@ export async function removeTrustEvent(userId: string, organizationId: string, e
         metadata: {
           before: {
             subjectUserId: event.subjectUserId,
+            evaluatorId: event.evaluatorId,
+            outcomeId: event.outcomeId,
             category: event.category,
             rationale: event.rationale,
             certainty: event.certainty,

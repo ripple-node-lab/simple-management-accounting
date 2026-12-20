@@ -139,9 +139,14 @@ describe("trust events", () => {
       where: { entityType: "trust_event", entityId: event.id, action: "trust_event.deleted" },
     });
     expect(audits).toHaveLength(1);
-    expect((audits[0].metadata as { before: { rationale: string } }).before.rationale).toBe(
-      "納期どおり交付した",
-    );
+    const before = (
+      audits[0].metadata as {
+        before: { rationale: string; evaluatorId: string; outcomeId: string | null };
+      }
+    ).before;
+    expect(before.rationale).toBe("納期どおり交付した");
+    expect(before.evaluatorId).toBe(editorId);
+    expect(before).toHaveProperty("outcomeId");
   });
 
   it("creation writes audit event", async () => {
