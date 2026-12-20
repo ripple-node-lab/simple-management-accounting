@@ -55,7 +55,11 @@ export async function removeOutcomeValuationAction(formData: FormData): Promise<
   const path = outcomePath(organizationId, outcomeId);
   try {
     const { session } = await requireOrganizationSession(organizationId);
-    await removeOutcomeValuation(session.user.id, organizationId, rawValue(formData, "valuationId"));
+    await removeOutcomeValuation(
+      session.user.id,
+      organizationId,
+      rawValue(formData, "valuationId"),
+    );
   } catch (error) {
     handleError(error, path);
   }

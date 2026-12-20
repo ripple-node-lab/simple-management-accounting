@@ -30,10 +30,7 @@ import {
   addOutcomeValuationAction,
   removeOutcomeValuationAction,
 } from "@/server/outcomes/valuation-actions";
-import {
-  valuationMethodLabels,
-  valuationUncertaintyLabels,
-} from "@/server/outcomes/valuations";
+import { valuationMethodLabels, valuationUncertaintyLabels } from "@/server/outcomes/valuations";
 import { getOutcome } from "@/server/outcomes/service";
 import { outcomeKindLabels, outcomeStatusLabels } from "@/server/outcomes/validation";
 import { AccountingInputError, formatMoney } from "@/server/accounting/validation";
