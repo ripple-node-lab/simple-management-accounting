@@ -5,6 +5,7 @@ import {
   addTrustDispute,
   addTrustEvent,
   getTrustProfile,
+  removeTrustEvent,
   resolveTrustDispute,
 } from "@/server/trust/service";
 
@@ -133,6 +134,23 @@ describe("trust disputes", () => {
     await expect(
       addTrustDispute(viewerId, organizationId, eventId, "viewerの異議"),
     ).rejects.toThrow();
+  });
+
+  it("cannot delete trust event while open dispute exists, can after resolving", async () => {
+    await setup();
+    const eventId = await newEvent(editorId);
+    const dispute = await addTrustDispute(adminId, organizationId, eventId, "評価が不当");
+    await expect(removeTrustEvent(editorId, organizationId, eventId)).rejects.toMatchObject({
+      code: "OPEN_DISPUTES_EXIST",
+    });
+    expect(await prisma.trustEvent.findUnique({ where: { id: eventId } })).not.toBeNull();
+    // 異議を解決すれば削除できる
+    await resolveTrustDispute(editorId, organizationId, dispute.id, {
+      status: "RESOLVED",
+      resolutionNote: "根拠を確認し説明済み",
+    });
+    await removeTrustEvent(editorId, organizationId, eventId);
+    expect(await prisma.trustEvent.findUnique({ where: { id: eventId } })).toBeNull();
   });
 
   it("profile separates self and third-party counts without scoring", async () => {

@@ -138,6 +138,17 @@ export async function removeTrustEvent(userId: string, organizationId: string, e
         inputError("FORBIDDEN", "自分が記録したイベントのみ削除できます。");
       }
     }
+    // 未解決の異議申し立てがあるイベントは削除できない（先に解決か取り下げを行う。
+    // 連鎖削除すると申立者の未解決の異議が記録者の判断だけで消えてしまう）
+    const openDisputes = await tx.trustDispute.count({
+      where: { trustEventId: event.id, status: "OPEN" },
+    });
+    if (openDisputes > 0) {
+      inputError(
+        "OPEN_DISPUTES_EXIST",
+        "未解決の異議申し立てがあるため削除できません。先に異議を解決または取り下げてください。",
+      );
+    }
     await tx.trustEvent.delete({ where: { id: event.id } });
     await recordAuditEvent(
       {
@@ -273,14 +284,19 @@ export async function resolveTrustDispute(
     if (input.status === "WITHDRAWN" && dispute.createdById !== userId) {
       inputError("FORBIDDEN", "取り下げは申立者本人のみ実行できます。");
     }
-    const updated = await tx.trustDispute.update({
-      where: { id: dispute.id },
+    // 解決と取り下げが同時に行われた場合に後着で上書きされないよう、OPENの場合のみ更新する条件付き更新にする
+    const closeResult = await tx.trustDispute.updateMany({
+      where: { id: dispute.id, status: "OPEN" },
       data: {
         status: input.status as "RESOLVED" | "WITHDRAWN",
         resolutionNote: note,
         resolvedAt: new Date(),
       },
     });
+    if (closeResult.count === 0) {
+      inputError("ALREADY_CLOSED", "この異議はすでに終了しています。");
+    }
+    const updated = await tx.trustDispute.findUniqueOrThrow({ where: { id: dispute.id } });
     await recordAuditEvent(
       {
         organizationId,
