@@ -90,6 +90,73 @@ describe("env validation", () => {
     );
   });
 
+  it("allows credential login only for explicitly local production E2E configuration", () => {
+    const env = validateEnv({
+      NODE_ENV: "production",
+      APP_URL: "http://127.0.0.1:3101",
+      DATABASE_URL: "postgresql://app:secret@127.0.0.1:5432/accounting",
+      AUTH_SECRET: "production-e2e-secret-with-at-least-32-chars",
+      AUTH_URL: "http://127.0.0.1:3101/api/auth",
+      AUTH_ENABLE_CREDENTIALS: "true",
+      AUTH_ALLOW_LOCAL_PRODUCTION_E2E: "true",
+    });
+
+    expect(missingProductionSecrets(env)).toEqual([]);
+  });
+
+  it.each(["APP_URL", "AUTH_URL", "DATABASE_URL"])(
+    "rejects local production E2E credentials when %s is not loopback",
+    (name) => {
+      const values: Record<string, string> = {
+        NODE_ENV: "production",
+        APP_URL: "http://127.0.0.1:3101",
+        DATABASE_URL: "postgresql://app:secret@127.0.0.1:5432/accounting",
+        AUTH_SECRET: "production-e2e-secret-with-at-least-32-chars",
+        AUTH_URL: "http://127.0.0.1:3101/api/auth",
+        AUTH_ENABLE_CREDENTIALS: "true",
+        AUTH_ALLOW_LOCAL_PRODUCTION_E2E: "true",
+      };
+      if (name === "DATABASE_URL") {
+        values[name] = "postgresql://app:secret@db.example.com:5432/accounting";
+      } else {
+        values[name] =
+          name === "APP_URL"
+            ? "https://accounting.example.com"
+            : "https://accounting.example.com/api/auth";
+      }
+
+      expect(() => validateEnv(values)).toThrow(name);
+    },
+  );
+
+  it("accepts the local E2E flag when credential login remains disabled", () => {
+    expect(() =>
+      validateEnv(productionValues({ AUTH_ALLOW_LOCAL_PRODUCTION_E2E: "true" })),
+    ).not.toThrow();
+    expect(() =>
+      validateEnv(
+        productionValues({
+          AUTH_ENABLE_CREDENTIALS: "true",
+          AUTH_ALLOW_LOCAL_PRODUCTION_E2E: "false",
+        }),
+      ),
+    ).toThrow("AUTH_ENABLE_CREDENTIALS");
+  });
+
+  it("rejects a development secret even for local production E2E", () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        APP_URL: "http://127.0.0.1:3101",
+        DATABASE_URL: "postgresql://app:secret@127.0.0.1:5432/accounting",
+        AUTH_SECRET: "development-only-auth-secret-32chars",
+        AUTH_URL: "http://127.0.0.1:3101/api/auth",
+        AUTH_ENABLE_CREDENTIALS: "true",
+        AUTH_ALLOW_LOCAL_PRODUCTION_E2E: "true",
+      }),
+    ).toThrow("AUTH_SECRET");
+  });
+
   it("rejects the documented development auth secret in production", () => {
     expect(() =>
       validateEnv(productionValues({ AUTH_SECRET: "development-only-auth-secret-32chars" })),
@@ -128,5 +195,6 @@ describe("env validation", () => {
 
   it("rejects invalid credential toggles", () => {
     expect(() => parseEnv({ AUTH_ENABLE_CREDENTIALS: "yes" })).toThrow();
+    expect(() => parseEnv({ AUTH_ALLOW_LOCAL_PRODUCTION_E2E: "yes" })).toThrow();
   });
 });

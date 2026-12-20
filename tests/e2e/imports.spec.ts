@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openTransactionEdit } from "./transaction-helpers";
 
 async function signIn(page: Page, email: string): Promise<void> {
   await page.goto("/signin");
@@ -67,7 +68,7 @@ test.describe("CSV import wizard", () => {
     );
     await expect(page.getByText(validDescription)).toBeVisible();
     await expect(page.getByText("-¥500", { exact: true }).first()).toBeVisible();
-    await page.getByRole("link", { name: "訂正・削除" }).click();
+    await openTransactionEdit(page, validDescription);
     await expect(page.getByText("CSV取込元:")).toBeVisible();
     await expect(page.getByRole("link", { name: `partial-${unique}.csv` })).toBeVisible();
 

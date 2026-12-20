@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { openTransactionEdit } from "./transaction-helpers";
 
 async function signIn(page: Page, email: string): Promise<void> {
   await page.goto("/signin");
@@ -13,7 +14,7 @@ async function deleteTransactionByDescription(page: Page, description: string): 
   await page.goto(
     `/organizations/development-organization/transactions?q=${encodeURIComponent(description)}`,
   );
-  await page.getByRole("link", { name: "訂正・削除" }).click();
+  await openTransactionEdit(page, description);
   page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "削除する" }).click();
   await expect(page.getByText("明細を削除しました。")).toBeVisible();

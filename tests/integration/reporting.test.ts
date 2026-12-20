@@ -1,7 +1,7 @@
 import { PrismaClient, type Role } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
-import { createCategory, createTransaction } from "@/server/accounting/service";
+import { createCategory, createTransaction, updateTransaction } from "@/server/accounting/service";
 import { getDashboardAggregation } from "@/server/reporting/service";
 
 const prisma = new PrismaClient();
@@ -109,6 +109,34 @@ describe("reporting aggregation integration", () => {
     expect(aggregation.trendMonths).toHaveLength(12);
     expect(aggregation.trendMonths.some((month) => month.income.toString() === "9999")).toBe(false);
     expect(aggregation.currentMonth.income.toString()).not.toBe("8888");
+  });
+
+  it("reflects transaction corrections in subsequent aggregation queries", async () => {
+    const organization = await prisma.organization.create({
+      data: { name: `Reporting Correction ${runId}` },
+    });
+    const ownerId = await createUser("correction-owner");
+    await createMembership(ownerId, "OWNER", organization.id);
+    const transaction = await createTransaction(ownerId, organization.id, {
+      type: "EXPENSE",
+      occurredOn: "2026-12-10",
+      amount: "1000",
+      description: "集計反映テスト",
+    });
+
+    const before = await getDashboardAggregation(ownerId, organization.id, "2026-12");
+    expect(before.currentMonth.expense.toString()).toBe("1000");
+
+    await updateTransaction(ownerId, organization.id, transaction.id, {
+      type: "EXPENSE",
+      occurredOn: "2026-12-10",
+      amount: "1400.25",
+      description: "集計反映テスト",
+    });
+
+    const after = await getDashboardAggregation(ownerId, organization.id, "2026-12");
+    expect(after.currentMonth.expense.toString()).toBe("1400.25");
+    expect(after.currentMonth.balance.toString()).toBe("-1400.25");
   });
 
   it("rejects users without organization membership", async () => {

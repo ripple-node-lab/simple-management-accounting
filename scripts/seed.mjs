@@ -1,8 +1,28 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
-if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEVELOPMENT_SEED !== "true") {
-  throw new Error("Development seed is disabled in production");
+if (!process.env.DATABASE_URL) {
+  try {
+    process.loadEnvFile(".env");
+  } catch {
+    // Prisma reports the missing DATABASE_URL below when no environment file exists.
+  }
+}
+
+function usesLoopbackDatabase() {
+  try {
+    const hostname = new URL(process.env.DATABASE_URL ?? "").hostname;
+    return ["localhost", "127.0.0.1", "[::1]", "::1"].includes(hostname);
+  } catch {
+    return false;
+  }
+}
+
+if (
+  (process.env.NODE_ENV === "production" || !usesLoopbackDatabase()) &&
+  process.env.ALLOW_DEVELOPMENT_SEED !== "true"
+) {
+  throw new Error("Development seed is disabled outside local development databases");
 }
 
 const prisma = new PrismaClient();
