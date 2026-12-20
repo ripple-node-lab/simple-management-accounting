@@ -22,7 +22,7 @@ export default async function EditCategoryPage({
     where: { id: categoryId, organizationId },
     include: {
       _count: {
-        select: { transactions: true },
+        select: { transactions: true, budgetLines: true },
       },
     },
   });
@@ -30,7 +30,7 @@ export default async function EditCategoryPage({
     notFound();
   }
 
-  const typeLocked = category._count.transactions > 0;
+  const typeLocked = category._count.transactions > 0 || category._count.budgetLines > 0;
   const error = firstParam(query.error);
 
   return (
@@ -80,7 +80,9 @@ export default async function EditCategoryPage({
               </select>
               {typeLocked ? (
                 <span className="mt-1 block text-xs text-slate-500">
-                  {category._count.transactions}件の明細で使用されているため変更できません。
+                  {category._count.transactions > 0
+                    ? `${category._count.transactions}件の明細で使用されているため変更できません。`
+                    : "登録済みの予算があるため変更できません。"}
                 </span>
               ) : null}
             </label>
