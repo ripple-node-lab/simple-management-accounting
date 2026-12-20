@@ -19,6 +19,11 @@ enum TransactionType {
   EXPENSE
 }
 
+enum BudgetKind {
+  INITIAL
+  REVISED
+}
+
 enum ImportBatchStatus {
   UPLOADED
   VALIDATED
@@ -100,6 +105,7 @@ model Organization {
   importBatches        ImportBatch[]
   departments          Department[]
   projects             Project[]
+  budgets              Budget[]
 }
 
 model Membership {
@@ -144,6 +150,7 @@ model Category {
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   transactions   Transaction[]
   importRows     ImportRow[]
+  budgetLines    BudgetLine[]
 
   @@unique([organizationId, type, name])
   @@index([organizationId, type, isActive, sortOrder])
@@ -190,6 +197,7 @@ model Department {
   updatedAt      DateTime      @updatedAt
   organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   transactions   Transaction[]
+  budgetLines    BudgetLine[]
 
   @@unique([organizationId, name])
   @@index([organizationId, isActive, sortOrder])
@@ -208,9 +216,45 @@ model Project {
   updatedAt      DateTime      @updatedAt
   organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   transactions   Transaction[]
+  budgetLines    BudgetLine[]
 
   @@unique([organizationId, name])
   @@index([organizationId, isActive, sortOrder])
+}
+
+model Budget {
+  id             String        @id @default(cuid())
+  organizationId String
+  fiscalYear     Int
+  name           String
+  kind           BudgetKind
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lines          BudgetLine[]
+
+  @@unique([organizationId, fiscalYear, name])
+  @@index([organizationId, fiscalYear])
+}
+
+model BudgetLine {
+  id             String       @id @default(cuid())
+  budgetId       String
+  categoryId     String
+  month          Int
+  amount         Decimal      @db.Decimal(19, 4)
+  departmentId   String?
+  projectId      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  budget         Budget       @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  category       Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  department     Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  project        Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@unique([budgetId, categoryId, month, departmentId, projectId])
+  @@index([budgetId, month])
 }
 
 model ImportBatch {

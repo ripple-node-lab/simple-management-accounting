@@ -131,6 +131,12 @@ export default async function TransactionsPage({
               分類管理
             </Link>
             <Link
+              href={`/organizations/${organizationId}/budgets`}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+            >
+              予算管理
+            </Link>
+            <Link
               href={`/organizations/${organizationId}/departments`}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
             >
