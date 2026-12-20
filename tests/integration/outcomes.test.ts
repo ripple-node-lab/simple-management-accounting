@@ -157,6 +157,38 @@ describe("outcomes", () => {
     });
   });
 
+  it("retains an inactivated origin when updating other fields", async () => {
+    await setup();
+    const department = await prisma.department.create({
+      data: { organizationId, name: `後で無効-${runId}` },
+    });
+    const outcome = await createOutcome(editorId, organizationId, {
+      title: "発生元維持テスト",
+      kind: "TECHNOLOGY",
+      originDepartmentId: department.id,
+    });
+    // 発生元の部門を無効化する
+    await prisma.department.update({ where: { id: department.id }, data: { isActive: false } });
+    // タイトルだけ変更しても発生元は消えない
+    const updated = await updateOutcome(editorId, organizationId, outcome.id, {
+      title: "発生元維持テスト改",
+      kind: "TECHNOLOGY",
+      originDepartmentId: department.id,
+    });
+    expect(updated.originDepartmentId).toBe(department.id);
+    // 別の無効な部門への新規付替は拒否する
+    const otherInactive = await prisma.department.create({
+      data: { organizationId, name: `別無効-${runId}`, isActive: false },
+    });
+    await expect(
+      updateOutcome(editorId, organizationId, outcome.id, {
+        title: "発生元維持テスト改",
+        kind: "TECHNOLOGY",
+        originDepartmentId: otherInactive.id,
+      }),
+    ).rejects.toMatchObject({ code: "INACTIVE_DEPARTMENT" });
+  });
+
   it("inactivates without deleting and blocks status changes", async () => {
     await setup();
     const outcome = await createOutcome(editorId, organizationId, {
