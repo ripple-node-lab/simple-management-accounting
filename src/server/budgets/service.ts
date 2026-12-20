@@ -4,6 +4,7 @@ import type { Budget, BudgetKind } from "@prisma/client";
 import { recordAuditEvent } from "@/server/audit";
 import { prisma } from "@/server/db/prisma";
 import { requireOrganizationAccess } from "@/server/rbac";
+import { computeCategoryVariance, fiscalYearForMonth } from "@/server/budgets/variance";
 import {
   BudgetInputError,
   normalizeBudgetLineInput,
@@ -286,4 +287,89 @@ export async function saveBudgetLines(
 
     return { savedCount };
   });
+}
+
+export type BudgetVarianceReport = {
+  budget: {
+    id: string;
+    name: string;
+    kind: BudgetKind;
+    fiscalYear: number;
+  } | null;
+  rows: import("@/server/budgets/variance").CategoryVarianceRow[];
+  availableBudgets: {
+    id: string;
+    name: string;
+    kind: BudgetKind;
+    fiscalYear: number;
+  }[];
+  month: number;
+  fiscalYear: number;
+};
+
+export async function getBudgetVariance(
+  userId: string,
+  organizationId: string,
+  year: number,
+  month: number,
+  budgetId?: string | null,
+): Promise<BudgetVarianceReport> {
+  await requireOrganizationAccess(userId, organizationId, "VIEWER");
+  const organization = await prisma.organization.findUniqueOrThrow({
+    where: { id: organizationId },
+    select: { fiscalYearStartMonth: true },
+  });
+  const fiscalYear = fiscalYearForMonth(year, month, organization.fiscalYearStartMonth);
+  const availableBudgets = await prisma.budget.findMany({
+    where: { organizationId, fiscalYear },
+    select: { id: true, name: true, kind: true, fiscalYear: true },
+    orderBy: [{ kind: "desc" }, { createdAt: "desc" }],
+  });
+
+  let budget = null;
+  if (budgetId) {
+    budget = availableBudgets.find((candidate) => candidate.id === budgetId) ?? null;
+  }
+  if (!budget) {
+    budget =
+      availableBudgets.find((candidate) => candidate.kind === "REVISED") ??
+      availableBudgets[0] ??
+      null;
+  }
+
+  const monthStart = new Date(Date.UTC(year, month - 1, 1));
+  const monthEnd = new Date(Date.UTC(year, month, 1));
+  const transactions = await prisma.transaction.findMany({
+    where: {
+      organizationId,
+      occurredOn: { gte: monthStart, lt: monthEnd },
+    },
+    select: { type: true, categoryId: true, amount: true },
+  });
+  const categories = await prisma.category.findMany({
+    where: { organizationId },
+    select: { id: true, name: true, type: true },
+  });
+  const categoryNames = new Map(
+    categories.map((category) => [category.id, { name: category.name, type: category.type }]),
+  );
+
+  let rows: import("@/server/budgets/variance").CategoryVarianceRow[] = [];
+  if (budget) {
+    const lines = await prisma.budgetLine.findMany({
+      where: { budgetId: budget.id, departmentId: null, projectId: null },
+      select: { categoryId: true, month: true, amount: true },
+    });
+    rows = computeCategoryVariance(lines, transactions, month, categoryNames);
+  } else {
+    rows = computeCategoryVariance([], transactions, month, categoryNames);
+  }
+
+  return {
+    budget,
+    rows,
+    availableBudgets,
+    month,
+    fiscalYear,
+  };
 }
