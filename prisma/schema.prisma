@@ -56,6 +56,8 @@ model User {
   outcomeMetrics   OutcomeMetric[]
   outcomeEvaluations OutcomeEvaluation[]
   outcomeValuations  OutcomeValuation[]
+  trustEventsAsSubject   TrustEvent[] @relation("TrustSubject")
+  trustEventsAsEvaluator TrustEvent[] @relation("TrustEvaluator")
   transactions  Transaction[]
   importBatches ImportBatch[]
 }
@@ -115,6 +117,7 @@ model Organization {
   allocations          TransactionAllocation[]
   scenarios            Scenario[]
   outcomes             Outcome[]
+  trustEvents          TrustEvent[]
 }
 
 model Membership {
@@ -409,6 +412,7 @@ model Outcome {
   metrics              OutcomeMetric[]
   evaluations          OutcomeEvaluation[]
   valuations           OutcomeValuation[]
+  trustEvents          TrustEvent[]
 
   @@index([organizationId, status])
   @@index([organizationId, kind])
@@ -535,5 +539,40 @@ model OutcomeValuation {
   createdBy      User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([outcomeId])
+}
+
+enum TrustCategory {
+  EXECUTION
+  EXPERTISE
+  JUDGMENT
+  COOPERATION
+  VERIFICATION
+}
+
+enum TrustCertainty {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model TrustEvent {
+  id             String         @id @default(cuid())
+  organizationId String
+  subjectUserId  String
+  evaluatorId    String?
+  evaluatorKind  EvaluatorKind
+  category       TrustCategory
+  rationale      String
+  certainty      TrustCertainty
+  occurredOn     DateTime       @db.Date
+  outcomeId      String?
+  createdAt      DateTime       @default(now())
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subject        User           @relation("TrustSubject", fields: [subjectUserId], references: [id], onDelete: Cascade)
+  evaluator      User?          @relation("TrustEvaluator", fields: [evaluatorId], references: [id], onDelete: SetNull)
+  outcome        Outcome?       @relation(fields: [outcomeId], references: [id], onDelete: SetNull)
+
+
+  @@index([organizationId, subjectUserId, occurredOn])
 }
 
