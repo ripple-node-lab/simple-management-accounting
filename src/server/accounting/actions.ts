@@ -32,6 +32,11 @@ function optionalValue(formData: FormData, key: string): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+function rawValue(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : "";
+}
+
 function withMessage(path: string, key: "error" | "success", message: string): never {
   redirect(`${path}?${key}=${encodeURIComponent(message)}`);
 }
@@ -160,7 +165,7 @@ export async function createDepartmentAction(formData: FormData): Promise<void> 
 
   try {
     await createDepartment(userId, organizationId, {
-      name: requiredValue(formData, "name"),
+      name: rawValue(formData, "name"),
       sortOrder: optionalValue(formData, "sortOrder"),
     });
   } catch (error) {
@@ -178,7 +183,7 @@ export async function updateDepartmentAction(formData: FormData): Promise<void> 
 
   try {
     await updateDepartment(userId, organizationId, departmentId, {
-      name: requiredValue(formData, "name"),
+      name: rawValue(formData, "name"),
       sortOrder: optionalValue(formData, "sortOrder"),
       isActive: formData.get("isActive") === "on",
     });
@@ -198,7 +203,7 @@ export async function createProjectAction(formData: FormData): Promise<void> {
 
   try {
     await createProject(userId, organizationId, {
-      name: requiredValue(formData, "name"),
+      name: rawValue(formData, "name"),
       description: optionalValue(formData, "description"),
       startOn: optionalValue(formData, "startOn"),
       endOn: optionalValue(formData, "endOn"),
@@ -219,7 +224,7 @@ export async function updateProjectAction(formData: FormData): Promise<void> {
 
   try {
     await updateProject(userId, organizationId, projectId, {
-      name: requiredValue(formData, "name"),
+      name: rawValue(formData, "name"),
       description: optionalValue(formData, "description"),
       startOn: optionalValue(formData, "startOn"),
       endOn: optionalValue(formData, "endOn"),
