@@ -39,15 +39,33 @@ export function buildTransactionWhere(
   } else if (filters.categoryId) {
     where.categoryId = filters.categoryId;
   }
+  // 部門・プロジェクトの絞り込みは直接指定に加えて配賦行のある明細も含める。
+  // 配賦集計のドリルダウンで按分元の明細が抜けないようにするため。
+  const unitConditions: Prisma.TransactionWhereInput[] = [];
   if (filters.departmentId === "unassigned") {
+    // 未割当は残額を構成する明細を隠さないよう直接指定なし全般を対象にする。
+    // 全額配賦済みの明細も含まれるが、一部配賦の残額元を除外するよりは安全側。
     where.departmentId = null;
   } else if (filters.departmentId) {
-    where.departmentId = filters.departmentId;
+    unitConditions.push({
+      OR: [
+        { departmentId: filters.departmentId },
+        { allocations: { some: { departmentId: filters.departmentId } } },
+      ],
+    });
   }
   if (filters.projectId === "unassigned") {
     where.projectId = null;
   } else if (filters.projectId) {
-    where.projectId = filters.projectId;
+    unitConditions.push({
+      OR: [
+        { projectId: filters.projectId },
+        { allocations: { some: { projectId: filters.projectId } } },
+      ],
+    });
+  }
+  if (unitConditions.length > 0) {
+    where.AND = unitConditions;
   }
 
   const from = parseDateBoundary(filters.from);

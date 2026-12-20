@@ -3,6 +3,7 @@ import { prisma } from "@/server/db/prisma";
 import {
   addMonthsUtc,
   aggregateByManagementUnit,
+  expandAllocations,
   aggregateDashboard,
   monthKeyUtc,
   monthStartUtc,
@@ -36,6 +37,7 @@ export async function getDashboardAggregation(
       },
     },
     select: {
+      id: true,
       type: true,
       occurredOn: true,
       amount: true,
@@ -47,14 +49,68 @@ export async function getDashboardAggregation(
       project: { select: { name: true } },
     },
   });
+  const allocations = await prisma.transactionAllocation.findMany({
+    where: {
+      organizationId,
+      transactionId: { in: transactions.map((transaction) => transaction.id) },
+    },
+    include: { department: { select: { name: true } }, project: { select: { name: true } } },
+  });
+  const allocationsByTransaction = new Map<string, typeof allocations>();
+  for (const allocation of allocations) {
+    const list = allocationsByTransaction.get(allocation.transactionId) ?? [];
+    list.push(allocation);
+    allocationsByTransaction.set(allocation.transactionId, list);
+  }
 
   const selectedMonthTransactions = transactions.filter(
     (transaction) => monthKeyUtc(transaction.occurredOn) === selectedMonth,
   );
 
+  // 部門・プロジェクト別集計は配賦行で按分する。未配賦の残額は未割当に含まれる。
+  const attributions = expandAllocations(
+    selectedMonthTransactions.map((transaction) => ({
+      id: transaction.id,
+      type: transaction.type,
+      amount: transaction.amount,
+      departmentId: transaction.departmentId,
+      projectId: transaction.projectId,
+    })),
+    allocationsByTransaction,
+  );
+  // 名称解決: 配賦行の部門/プロジェクト名を使う
+  const departmentNames = new Map<string, string | null>();
+  const projectNames = new Map<string, string | null>();
+  for (const allocation of allocations) {
+    if (allocation.departmentId) {
+      departmentNames.set(allocation.departmentId, allocation.department?.name ?? null);
+    }
+    if (allocation.projectId) {
+      projectNames.set(allocation.projectId, allocation.project?.name ?? null);
+    }
+  }
+  for (const transaction of selectedMonthTransactions) {
+    if (transaction.departmentId) {
+      departmentNames.set(transaction.departmentId, transaction.department?.name ?? null);
+    }
+    if (transaction.projectId) {
+      projectNames.set(transaction.projectId, transaction.project?.name ?? null);
+    }
+  }
+  const withNames = attributions.map((fragment) => ({
+    type: fragment.type,
+    amount: fragment.amount,
+    departmentId: fragment.departmentId,
+    department: fragment.departmentId
+      ? { name: departmentNames.get(fragment.departmentId) ?? "" }
+      : null,
+    projectId: fragment.projectId,
+    project: fragment.projectId ? { name: projectNames.get(fragment.projectId) ?? "" } : null,
+  }));
+
   return {
     aggregation: aggregateDashboard(transactions, selectedMonth),
-    departments: aggregateByManagementUnit(selectedMonthTransactions, "department"),
-    projects: aggregateByManagementUnit(selectedMonthTransactions, "project"),
+    departments: aggregateByManagementUnit(withNames, "department"),
+    projects: aggregateByManagementUnit(withNames, "project"),
   };
 }

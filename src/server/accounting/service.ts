@@ -277,6 +277,18 @@ export async function updateTransaction(
       allowInactive: normalized.projectId === existing.projectId,
     });
 
+    const allocationTotal = await tx.transactionAllocation.aggregate({
+      where: { transactionId: existing.id },
+      _sum: { amount: true },
+    });
+    const allocatedSum = new Prisma.Decimal(allocationTotal._sum.amount?.toString() ?? "0");
+    if (allocatedSum.greaterThan(normalized.amount)) {
+      inputError(
+        "ALLOCATION_EXCEEDS_AMOUNT",
+        "登録済みの配賦額の合計を下回る金額には変更できません。先に配賦を調整してください。",
+      );
+    }
+
     const transaction = await tx.transaction.update({
       where: { id: existing.id },
       data: {

@@ -38,14 +38,21 @@ describe("buildTransactionWhere", () => {
 });
 
 describe("buildTransactionWhere management unit filters", () => {
-  it("filters by department and project ids", () => {
+  it("filters by department and project ids including allocation rows", () => {
     const where = buildTransactionWhere("org-1", {
       departmentId: "dept-1",
       projectId: "proj-1",
     });
 
-    expect(where.departmentId).toBe("dept-1");
-    expect(where.projectId).toBe("proj-1");
+    // 直接指定または配賦行のいずれかに一致するOR条件になる
+    expect(where.AND).toEqual([
+      {
+        OR: [{ departmentId: "dept-1" }, { allocations: { some: { departmentId: "dept-1" } } }],
+      },
+      {
+        OR: [{ projectId: "proj-1" }, { allocations: { some: { projectId: "proj-1" } } }],
+      },
+    ]);
   });
 
   it("filters unassigned department and project with sentinel values", () => {
