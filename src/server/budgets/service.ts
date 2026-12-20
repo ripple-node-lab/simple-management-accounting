@@ -290,6 +290,7 @@ export async function saveBudgetLines(
 }
 
 export type BudgetVarianceReport = {
+  hasTransactions: boolean;
   budget: {
     id: string;
     name: string;
@@ -354,14 +355,16 @@ export async function getBudgetVariance(
     categories.map((category) => [category.id, { name: category.name, type: category.type }]),
   );
 
+  // 対象月に明細が1件もない場合は欠損月であり、実績を0円として予実比較しない
+  const hasTransactions = transactions.length > 0;
   let rows: import("@/server/budgets/variance").CategoryVarianceRow[] = [];
-  if (budget) {
+  if (budget && hasTransactions) {
     const lines = await prisma.budgetLine.findMany({
       where: { budgetId: budget.id, departmentId: null, projectId: null },
       select: { categoryId: true, month: true, amount: true },
     });
     rows = computeCategoryVariance(lines, transactions, month, categoryNames);
-  } else {
+  } else if (hasTransactions) {
     rows = computeCategoryVariance([], transactions, month, categoryNames);
   }
 
@@ -371,5 +374,6 @@ export async function getBudgetVariance(
     availableBudgets,
     month,
     fiscalYear,
+    hasTransactions,
   };
 }

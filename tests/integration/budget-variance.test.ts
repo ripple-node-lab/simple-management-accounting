@@ -169,3 +169,22 @@ describe("budget variance integration", () => {
 afterAll(async () => {
   await prisma.$disconnect();
 });
+
+describe("budget variance missing months", () => {
+  it("does not compute variance for a month with no transactions", async () => {
+    await setup();
+    const budget = await createBudgetVersion(adminId, organizationId, {
+      fiscalYear: "2026",
+      name: "欠損月テスト",
+      kind: "INITIAL",
+    });
+    await saveBudgetLines(adminId, organizationId, budget.id, [
+      { categoryId: expenseCategoryId, month: 9, amount: "80000" },
+    ]);
+
+    // 2026年9月には明細がない → 実績0円としては比較しない
+    const report = await getBudgetVariance(adminId, organizationId, 2026, 9, budget.id);
+    expect(report.hasTransactions).toBe(false);
+    expect(report.rows).toHaveLength(0);
+  });
+});

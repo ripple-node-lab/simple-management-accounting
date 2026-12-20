@@ -28,15 +28,24 @@ function currentMonthJst(): string {
   return `${jstNow.getUTCFullYear()}-${String(jstNow.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-function formatCurrency(value: Prisma.Decimal): string {
-  return `${value.isNegative() ? "-" : ""}¥${formatMoney(value.abs())}`;
+function currencySymbol(currency: string): string {
+  try {
+    const parts = new Intl.NumberFormat("ja-JP", { style: "currency", currency }).formatToParts(0);
+    return parts.find((part) => part.type === "currency")?.value ?? currency;
+  } catch {
+    return currency;
+  }
 }
 
-function formatSignedCurrency(value: Prisma.Decimal): string {
+function formatCurrency(value: Prisma.Decimal, symbol = "¥"): string {
+  return `${value.isNegative() ? "-" : ""}${symbol}${formatMoney(value.abs())}`;
+}
+
+function formatSignedCurrency(value: Prisma.Decimal, symbol = "¥"): string {
   if (value.isZero()) {
-    return "¥0";
+    return `${symbol}0`;
   }
-  return `${value.isNegative() ? "-" : "+"}¥${formatMoney(value.abs())}`;
+  return `${value.isNegative() ? "-" : "+"}${symbol}${formatMoney(value.abs())}`;
 }
 
 function amountOrMissing(month: MonthlyAggregate, value: Prisma.Decimal): string {
@@ -76,6 +85,7 @@ export default async function DashboardPage({
     where: { id: organizationId },
     select: { name: true, defaultCurrency: true },
   });
+  const symbol = currencySymbol(organization.defaultCurrency);
   const report = await getDashboardAggregation(session.user.id, organizationId, selectedMonth);
   const aggregation = report.aggregation;
   const { year, month } = parseMonthInput(selectedMonth);
@@ -203,6 +213,9 @@ export default async function DashboardPage({
         <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <form method="get" className="flex items-end gap-2">
+              {variance.budget ? (
+                <input type="hidden" name="budgetId" value={variance.budget.id} />
+              ) : null}
               <label className="text-sm font-medium">
                 対象月
                 <input
@@ -218,13 +231,13 @@ export default async function DashboardPage({
             </form>
             <div className="flex gap-2 text-sm font-medium">
               <Link
-                href={`/organizations/${organizationId}/dashboard?month=${previousMonthKey}`}
+                href={`/organizations/${organizationId}/dashboard?month=${previousMonthKey}${variance.budget ? `&budgetId=${variance.budget.id}` : ""}`}
                 className="rounded-lg border border-slate-300 px-3 py-2 hover:bg-slate-50"
               >
                 ← 前月
               </Link>
               <Link
-                href={`/organizations/${organizationId}/dashboard?month=${nextMonthKey}`}
+                href={`/organizations/${organizationId}/dashboard?month=${nextMonthKey}${variance.budget ? `&budgetId=${variance.budget.id}` : ""}`}
                 className="rounded-lg border border-slate-300 px-3 py-2 hover:bg-slate-50"
               >
                 次月 →
@@ -275,8 +288,8 @@ export default async function DashboardPage({
               {aggregation.unclassifiedTransactionCount}件
             </p>
             <p className="mt-1 text-xs text-amber-700">
-              収入 {formatCurrency(aggregation.unclassifiedIncome)} / 支出{" "}
-              {formatCurrency(aggregation.unclassifiedExpense)}
+              収入 {formatCurrency(aggregation.unclassifiedIncome, symbol)} / 支出{" "}
+              {formatCurrency(aggregation.unclassifiedExpense, symbol)}
             </p>
           </div>
         </section>
@@ -311,7 +324,7 @@ export default async function DashboardPage({
                       {aggregation.currentMonth.transactionCount === 0 ||
                       aggregation.previousMonth.transactionCount === 0
                         ? "比較不能"
-                        : formatSignedCurrency(row.current.minus(row.previous))}
+                        : formatSignedCurrency(row.current.minus(row.previous), symbol)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {!row.allowRate
@@ -325,7 +338,7 @@ export default async function DashboardPage({
                       {aggregation.currentMonth.transactionCount === 0 ||
                       aggregation.previousYearMonth.transactionCount === 0
                         ? "比較不能"
-                        : formatSignedCurrency(row.current.minus(row.previousYear))}
+                        : formatSignedCurrency(row.current.minus(row.previousYear), symbol)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {!row.allowRate
@@ -382,7 +395,11 @@ export default async function DashboardPage({
               </p>
             )}
           </div>
-          {variance.rows.length === 0 ? (
+          {!variance.hasTransactions ? (
+            <p className="px-5 py-8 text-sm text-slate-500">
+              対象月の明細がないため予実比較を表示しません。未入力の月を実績0円としては扱いません。
+            </p>
+          ) : variance.rows.length === 0 ? (
             <p className="px-5 py-8 text-sm text-slate-500">対象月の予算と実績がありません。</p>
           ) : (
             <div className="overflow-x-auto">
@@ -414,14 +431,14 @@ export default async function DashboardPage({
                           {row.type === "INCOME" ? "収入" : "支出"}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          {row.hasBudget ? `¥${formatMoney(row.budget)}` : "予算なし"}
+                          {row.hasBudget ? formatCurrency(row.budget, symbol) : "予算なし"}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          {row.actual.isZero() ? "実績なし" : `¥${formatMoney(row.actual)}`}
+                          {row.actual.isZero() ? "実績なし" : formatCurrency(row.actual, symbol)}
                         </td>
                         <td className="px-4 py-3 text-right">
                           {row.hasBudget && row.variance !== null
-                            ? formatSignedCurrency(row.variance)
+                            ? formatSignedCurrency(row.variance, symbol)
                             : "算出不可"}
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -490,7 +507,9 @@ export default async function DashboardPage({
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right">{formatCurrency(category.total)}</td>
+                        <td className="px-4 py-3 text-right">
+                          {formatCurrency(category.total, symbol)}
+                        </td>
                         <td className="px-4 py-3 text-right">{formatPercent(category.ratio)}</td>
                         <td className="px-4 py-3 text-right">{category.transactionCount}</td>
                         <td className="px-4 py-3 whitespace-nowrap">
@@ -556,13 +575,13 @@ export default async function DashboardPage({
                               )}
                             </td>
                             <td className="px-3 py-2 text-right text-emerald-700 tabular-nums">
-                              ¥{formatMoney(row.income)}
+                              {formatCurrency(row.income, symbol)}
                             </td>
                             <td className="px-3 py-2 text-right text-red-700 tabular-nums">
-                              ¥{formatMoney(row.expense)}
+                              {formatCurrency(row.expense, symbol)}
                             </td>
                             <td className="px-3 py-2 text-right tabular-nums">
-                              {formatSignedCurrency(row.balance)}
+                              {formatSignedCurrency(row.balance, symbol)}
                             </td>
                             <td className="px-4 py-2 text-right">
                               <Link
