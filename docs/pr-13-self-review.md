@@ -17,7 +17,7 @@
 
 ## 4. 本番相当E2E
 
-- production build + `next start` の `npm run test:e2e:production` で全E2E（31件）を実行し通過を確認した。
+- production build + `next start` の `npm run test:e2e:production` で全E2E（34件）を実行し通過を確認した。
 
 ## 5. 残課題の明示
 
