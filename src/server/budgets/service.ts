@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { Budget, BudgetKind } from "@prisma/client";
 import { recordAuditEvent } from "@/server/audit";
@@ -142,11 +143,23 @@ function lineKey(line: {
   return `${line.categoryId}:${line.month}:${line.departmentId ?? ""}:${line.projectId ?? ""}`;
 }
 
+export function budgetLinesVersionToken(
+  lines: { id: string; amount: Prisma.Decimal; updatedAt: Date }[],
+): string {
+  const serialized = lines
+    .map((line) => `${line.id}:${line.amount.toString()}:${line.updatedAt.getTime()}`)
+    .sort()
+    .join("\n");
+
+  return createHash("sha256").update(serialized).digest("hex").slice(0, 24);
+}
+
 export async function saveBudgetLines(
   userId: string,
   organizationId: string,
   budgetId: string,
   inputs: BudgetLineInput[],
+  expectedVersion?: string,
 ): Promise<{ savedCount: number }> {
   await requireOrganizationAccess(userId, organizationId, "ADMIN");
   const normalized = inputs.map((input) => normalizeBudgetLineInput(input));
@@ -198,6 +211,15 @@ export async function saveBudgetLines(
     }
 
     const existingLines = await tx.budgetLine.findMany({ where: { budgetId: budget.id } });
+    if (expectedVersion !== undefined) {
+      const currentVersion = budgetLinesVersionToken(existingLines);
+      if (currentVersion !== expectedVersion) {
+        inputError(
+          "CONCURRENT_MODIFICATION",
+          "この予算は他の画面で更新されました。最新の状態を読み込み直してください。",
+        );
+      }
+    }
     const existingByKey = new Map(existingLines.map((line) => [lineKey(line), line]));
 
     const before: SavedBudgetLine[] = [];

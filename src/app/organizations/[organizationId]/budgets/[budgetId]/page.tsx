@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { BudgetKind, TransactionType } from "@prisma/client";
 import { saveBudgetLinesAction } from "@/server/budgets/actions";
+import { budgetLinesVersionToken } from "@/server/budgets/service";
 import { fiscalYearMonths } from "@/server/budgets/validation";
 import { requireOrganizationSession } from "@/server/auth/organization";
 import { prisma } from "@/server/db/prisma";
@@ -96,6 +97,7 @@ export default async function BudgetDetailPage({
         <form action={saveBudgetLinesAction}>
           <input type="hidden" name="organizationId" value={organizationId} />
           <input type="hidden" name="budgetId" value={budget.id} />
+          <input type="hidden" name="linesVersion" value={budgetLinesVersionToken(budget.lines)} />
           <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-slate-200 text-sm">

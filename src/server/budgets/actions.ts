@@ -84,7 +84,13 @@ export async function saveBudgetLinesAction(formData: FormData): Promise<void> {
   }
 
   try {
-    const result = await saveBudgetLines(userId, organizationId, budgetId, lines);
+    const result = await saveBudgetLines(
+      userId,
+      organizationId,
+      budgetId,
+      lines,
+      optionalValue(formData, "linesVersion") ?? "",
+    );
     if (result.savedCount === 0) {
       withMessage(path, "success", "変更はありませんでした。");
     }

@@ -247,3 +247,75 @@ afterAll(async () => {
   }
   await prisma.$disconnect();
 });
+
+describe("budget concurrency and category lock", () => {
+  it("rejects a save with a stale lines version", async () => {
+    await setup();
+    const budget = await createBudgetVersion(adminId, organizationId, {
+      fiscalYear: "2034",
+      name: "競合テスト",
+      kind: "INITIAL",
+    });
+    const { budgetLinesVersionToken } = await import("@/server/budgets/service");
+
+    const before = await prisma.budgetLine.findMany({ where: { budgetId: budget.id } });
+    const staleVersion = budgetLinesVersionToken(before);
+
+    await saveBudgetLines(adminId, organizationId, budget.id, [
+      { categoryId: expenseCategoryId, month: 4, amount: "100" },
+    ]);
+
+    await expect(
+      saveBudgetLines(
+        adminId,
+        organizationId,
+        budget.id,
+        [{ categoryId: expenseCategoryId, month: 5, amount: "200" }],
+        staleVersion,
+      ),
+    ).rejects.toMatchObject({ code: "CONCURRENT_MODIFICATION" });
+
+    await expect(
+      saveBudgetLines(
+        adminId,
+        organizationId,
+        budget.id,
+        [{ categoryId: expenseCategoryId, month: 5, amount: "200" }],
+        budgetLinesVersionToken(
+          await prisma.budgetLine.findMany({ where: { budgetId: budget.id } }),
+        ),
+      ),
+    ).resolves.toMatchObject({ savedCount: 1 });
+  });
+
+  it("locks category type change when budget lines exist", async () => {
+    await setup();
+    const { updateCategory } = await import("@/server/accounting/service");
+    const category = await createCategory(adminId, organizationId, {
+      name: "予算ロック分類",
+      type: "EXPENSE",
+    });
+    const budget = await createBudgetVersion(adminId, organizationId, {
+      fiscalYear: "2035",
+      name: "ロックテスト",
+      kind: "INITIAL",
+    });
+    await saveBudgetLines(adminId, organizationId, budget.id, [
+      { categoryId: category.id, month: 4, amount: "100" },
+    ]);
+
+    await expect(
+      updateCategory(adminId, organizationId, category.id, {
+        name: "予算ロック分類",
+        type: "INCOME",
+      }),
+    ).rejects.toMatchObject({ code: "CATEGORY_TYPE_LOCKED" });
+
+    await expect(
+      updateCategory(adminId, organizationId, category.id, {
+        name: "予算ロック分類改名",
+        type: "EXPENSE",
+      }),
+    ).resolves.toBeTruthy();
+  });
+});
