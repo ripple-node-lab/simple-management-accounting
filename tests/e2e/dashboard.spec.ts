@@ -34,7 +34,10 @@ test.describe("dashboard and export", () => {
     await expect(page.getByRole("heading", { name: "12か月推移" })).toBeVisible();
     await expect(page.getByText("未分類", { exact: true }).first()).toBeVisible();
 
-    const salesRow = page.getByRole("row", { name: /売上/ });
+    const categorySection = page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "対象月の分類別集計" }) });
+    const salesRow = categorySection.getByRole("row", { name: /売上/ });
     await expect(salesRow).toContainText("収入");
     await salesRow.getByRole("link", { name: "明細" }).click();
 

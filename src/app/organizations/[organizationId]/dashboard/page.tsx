@@ -11,6 +11,7 @@ import {
   type MonthlyAggregate,
 } from "@/server/reporting/aggregation";
 import { getDashboardAggregation } from "@/server/reporting/service";
+import { getBudgetVariance } from "@/server/budgets/service";
 import { formatPercent } from "@/lib/format";
 
 const typeLabels: Record<TransactionType, string> = {
@@ -27,19 +28,30 @@ function currentMonthJst(): string {
   return `${jstNow.getUTCFullYear()}-${String(jstNow.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-function formatCurrency(value: Prisma.Decimal): string {
-  return `${value.isNegative() ? "-" : ""}¥${formatMoney(value.abs())}`;
-}
-
-function formatSignedCurrency(value: Prisma.Decimal): string {
-  if (value.isZero()) {
-    return "¥0";
+function currencySymbol(currency: string): string {
+  try {
+    const parts = new Intl.NumberFormat("ja-JP", { style: "currency", currency }).formatToParts(0);
+    const symbol = parts.find((part) => part.type === "currency")?.value ?? currency;
+    // IntlはJPYを全角￥で返すが、アプリ内の他画面は半角¥で統一している
+    return symbol === "￥" ? "¥" : symbol;
+  } catch {
+    return currency;
   }
-  return `${value.isNegative() ? "-" : "+"}¥${formatMoney(value.abs())}`;
 }
 
-function amountOrMissing(month: MonthlyAggregate, value: Prisma.Decimal): string {
-  return month.transactionCount === 0 ? "データなし" : formatCurrency(value);
+function formatCurrency(value: Prisma.Decimal, symbol = "¥"): string {
+  return `${value.isNegative() ? "-" : ""}${symbol}${formatMoney(value.abs())}`;
+}
+
+function formatSignedCurrency(value: Prisma.Decimal, symbol = "¥"): string {
+  if (value.isZero()) {
+    return `${symbol}0`;
+  }
+  return `${value.isNegative() ? "-" : "+"}${symbol}${formatMoney(value.abs())}`;
+}
+
+function amountOrMissing(month: MonthlyAggregate, value: Prisma.Decimal, symbol = "¥"): string {
+  return month.transactionCount === 0 ? "データなし" : formatCurrency(value, symbol);
 }
 
 function growthRate(current: Prisma.Decimal, comparison: Prisma.Decimal): string {
@@ -75,9 +87,17 @@ export default async function DashboardPage({
     where: { id: organizationId },
     select: { name: true, defaultCurrency: true },
   });
+  const symbol = currencySymbol(organization.defaultCurrency);
   const report = await getDashboardAggregation(session.user.id, organizationId, selectedMonth);
   const aggregation = report.aggregation;
   const { year, month } = parseMonthInput(selectedMonth);
+  const variance = await getBudgetVariance(
+    session.user.id,
+    organizationId,
+    year,
+    month,
+    firstParam(query.budgetId) || null,
+  );
   const monthEndDate = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   const selectedStart = monthStartUtc(year, month);
   const firstDay = formatDateValue(selectedStart);
@@ -195,6 +215,9 @@ export default async function DashboardPage({
         <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <form method="get" className="flex items-end gap-2">
+              {variance.budget ? (
+                <input type="hidden" name="budgetId" value={variance.budget.id} />
+              ) : null}
               <label className="text-sm font-medium">
                 対象月
                 <input
@@ -210,13 +233,13 @@ export default async function DashboardPage({
             </form>
             <div className="flex gap-2 text-sm font-medium">
               <Link
-                href={`/organizations/${organizationId}/dashboard?month=${previousMonthKey}`}
+                href={`/organizations/${organizationId}/dashboard?month=${previousMonthKey}${variance.budget ? `&budgetId=${variance.budget.id}` : ""}`}
                 className="rounded-lg border border-slate-300 px-3 py-2 hover:bg-slate-50"
               >
                 ← 前月
               </Link>
               <Link
-                href={`/organizations/${organizationId}/dashboard?month=${nextMonthKey}`}
+                href={`/organizations/${organizationId}/dashboard?month=${nextMonthKey}${variance.budget ? `&budgetId=${variance.budget.id}` : ""}`}
                 className="rounded-lg border border-slate-300 px-3 py-2 hover:bg-slate-50"
               >
                 次月 →
@@ -245,19 +268,19 @@ export default async function DashboardPage({
           <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
             <h2 className="text-sm font-medium text-slate-500">収入</h2>
             <p className="mt-2 text-2xl font-bold text-emerald-700">
-              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.income)}
+              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.income, symbol)}
             </p>
           </div>
           <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
             <h2 className="text-sm font-medium text-slate-500">支出</h2>
             <p className="mt-2 text-2xl font-bold text-red-700">
-              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.expense)}
+              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.expense, symbol)}
             </p>
           </div>
           <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
             <h2 className="text-sm font-medium text-slate-500">収支差額</h2>
             <p className="mt-2 text-2xl font-bold">
-              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.balance)}
+              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.balance, symbol)}
             </p>
             <p className="mt-1 text-xs text-slate-500">{organization.defaultCurrency}</p>
           </div>
@@ -267,8 +290,8 @@ export default async function DashboardPage({
               {aggregation.unclassifiedTransactionCount}件
             </p>
             <p className="mt-1 text-xs text-amber-700">
-              収入 {formatCurrency(aggregation.unclassifiedIncome)} / 支出{" "}
-              {formatCurrency(aggregation.unclassifiedExpense)}
+              収入 {formatCurrency(aggregation.unclassifiedIncome, symbol)} / 支出{" "}
+              {formatCurrency(aggregation.unclassifiedExpense, symbol)}
             </p>
           </div>
         </section>
@@ -297,13 +320,13 @@ export default async function DashboardPage({
                   <tr key={row.label}>
                     <td className="px-4 py-3 font-medium">{row.label}</td>
                     <td className="px-4 py-3 text-right">
-                      {amountOrMissing(aggregation.currentMonth, row.current)}
+                      {amountOrMissing(aggregation.currentMonth, row.current, symbol)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {aggregation.currentMonth.transactionCount === 0 ||
                       aggregation.previousMonth.transactionCount === 0
                         ? "比較不能"
-                        : formatSignedCurrency(row.current.minus(row.previous))}
+                        : formatSignedCurrency(row.current.minus(row.previous), symbol)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {!row.allowRate
@@ -317,7 +340,7 @@ export default async function DashboardPage({
                       {aggregation.currentMonth.transactionCount === 0 ||
                       aggregation.previousYearMonth.transactionCount === 0
                         ? "比較不能"
-                        : formatSignedCurrency(row.current.minus(row.previousYear))}
+                        : formatSignedCurrency(row.current.minus(row.previousYear), symbol)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {!row.allowRate
@@ -332,6 +355,123 @@ export default async function DashboardPage({
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+          <div className="border-b border-slate-200 px-5 py-4">
+            <h2 className="text-lg font-semibold">対象月の予実比較</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              差異は「実績−予算」です。収入は差異がプラスなら有利、支出はマイナスなら有利です。予算が0円または未設定の行は達成率を算出しません。
+            </p>
+            {variance.availableBudgets.length > 0 ? (
+              <form method="get" className="mt-3 flex items-end gap-2">
+                <input type="hidden" name="month" value={selectedMonth} />
+                <label className="text-sm font-medium">
+                  予算版
+                  <select
+                    name="budgetId"
+                    defaultValue={variance.budget?.id ?? ""}
+                    className="mt-1 block rounded-lg border border-slate-300 px-3 py-2"
+                  >
+                    {variance.availableBudgets.map((budget) => (
+                      <option key={budget.id} value={budget.id}>
+                        {budget.name}（{budget.kind === "INITIAL" ? "当初" : "修正"}）
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                  適用
+                </button>
+              </form>
+            ) : (
+              <p className="mt-2 text-sm text-amber-700">
+                対象月が属する年度（{variance.fiscalYear}年度）の予算版がありません。
+                <Link
+                  href={`/organizations/${organizationId}/budgets`}
+                  className="ml-1 text-blue-700 hover:underline"
+                >
+                  予算管理
+                </Link>
+                で登録すると予実比較が表示されます。
+              </p>
+            )}
+          </div>
+          {!variance.hasTransactions ? (
+            <p className="px-5 py-8 text-sm text-slate-500">
+              対象月の明細がないため予実比較を表示しません。未入力の月を実績0円としては扱いません。
+            </p>
+          ) : variance.rows.length === 0 ? (
+            <p className="px-5 py-8 text-sm text-slate-500">対象月の予算と実績がありません。</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead className="bg-slate-50 text-left text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3">分類</th>
+                    <th className="px-4 py-3">収支区分</th>
+                    <th className="px-4 py-3 text-right">予算</th>
+                    <th className="px-4 py-3 text-right">実績</th>
+                    <th className="px-4 py-3 text-right">差異</th>
+                    <th className="px-4 py-3 text-right">達成率</th>
+                    <th className="px-4 py-3 text-center">判定</th>
+                    <th className="px-4 py-3"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {variance.rows.map((row) => {
+                    const transactionParams = new URLSearchParams({
+                      from: firstDay,
+                      to: lastDay,
+                      type: row.type,
+                      categoryId: row.categoryId ?? "uncategorized",
+                    });
+                    return (
+                      <tr key={`${row.type}:${row.categoryId ?? "uncategorized"}`}>
+                        <td className="px-4 py-3 font-medium text-slate-900">{row.categoryName}</td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {row.type === "INCOME" ? "収入" : "支出"}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {row.hasBudget ? formatCurrency(row.budget, symbol) : "予算なし"}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {row.actual.isZero() ? "実績なし" : formatCurrency(row.actual, symbol)}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {row.hasBudget && row.variance !== null
+                            ? formatSignedCurrency(row.variance, symbol)
+                            : "算出不可"}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {row.achievementRate === null
+                            ? "算出不可"
+                            : `${(row.achievementRate * 100).toFixed(1)}%`}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          {row.favorable === null ? (
+                            <span className="text-slate-400">—</span>
+                          ) : row.favorable ? (
+                            <span className="font-semibold text-emerald-700">有利</span>
+                          ) : (
+                            <span className="font-semibold text-red-700">不利</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Link
+                            href={`/organizations/${organizationId}/transactions?${transactionParams.toString()}`}
+                            className="text-blue-700 hover:underline"
+                          >
+                            明細
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
 
         <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
@@ -369,7 +509,9 @@ export default async function DashboardPage({
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right">{formatCurrency(category.total)}</td>
+                        <td className="px-4 py-3 text-right">
+                          {formatCurrency(category.total, symbol)}
+                        </td>
                         <td className="px-4 py-3 text-right">{formatPercent(category.ratio)}</td>
                         <td className="px-4 py-3 text-right">{category.transactionCount}</td>
                         <td className="px-4 py-3 whitespace-nowrap">
@@ -435,13 +577,13 @@ export default async function DashboardPage({
                               )}
                             </td>
                             <td className="px-3 py-2 text-right text-emerald-700 tabular-nums">
-                              ¥{formatMoney(row.income)}
+                              {formatCurrency(row.income, symbol)}
                             </td>
                             <td className="px-3 py-2 text-right text-red-700 tabular-nums">
-                              ¥{formatMoney(row.expense)}
+                              {formatCurrency(row.expense, symbol)}
                             </td>
                             <td className="px-3 py-2 text-right tabular-nums">
-                              {formatSignedCurrency(row.balance)}
+                              {formatSignedCurrency(row.balance, symbol)}
                             </td>
                             <td className="px-4 py-2 text-right">
                               <Link
@@ -497,13 +639,13 @@ export default async function DashboardPage({
                       </Link>
                     </td>
                     <td className="px-4 py-3 text-right text-emerald-700">
-                      {amountOrMissing(month, month.income)}
+                      {amountOrMissing(month, month.income, symbol)}
                     </td>
                     <td className="px-4 py-3 text-right text-red-700">
-                      {amountOrMissing(month, month.expense)}
+                      {amountOrMissing(month, month.expense, symbol)}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {amountOrMissing(month, month.balance)}
+                      {amountOrMissing(month, month.balance, symbol)}
                     </td>
                     <td className="min-w-48 px-4 py-3">
                       {month.transactionCount === 0 ? (
