@@ -542,7 +542,7 @@ export default async function DashboardPage({
           <div className="border-b border-slate-200 px-5 py-4">
             <h2 className="text-lg font-semibold">対象月の部門別・プロジェクト別集計</h2>
             <p className="mt-1 text-sm text-slate-600">
-              部門・プロジェクトの関連付けは任意です。未割当の金額は独立した行として表示します。共通費の按分配賦は今後の機能です。
+              部門・プロジェクトの関連付けは任意です。配賦行がある明細は配賦額で按分し、配賦されなかった残額は未割当に含めます。明細リンクは配賦元の明細を含む一覧を表示するため、一覧の金額合計は按分後の集計額とは一致しません。
             </p>
           </div>
           <div className="grid gap-6 p-5 lg:grid-cols-2">
