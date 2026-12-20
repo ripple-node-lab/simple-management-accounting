@@ -170,9 +170,165 @@ export async function listTrustEvents(userId: string, organizationId: string) {
     where: { organizationId },
     orderBy: { occurredOn: "desc" },
     include: {
-      subject: { select: { email: true, name: true } },
+      subject: { select: { id: true, email: true, name: true } },
       evaluator: { select: { email: true } },
       outcome: { select: { id: true, title: true } },
+      disputes: {
+        orderBy: { createdAt: "asc" },
+        include: { createdBy: { select: { email: true } } },
+      },
     },
   });
+}
+
+
+// ---- 異議申し立て（PR-19） ----
+
+export type TrustDisputeStatusLabel = "申し立て中" | "解決済み" | "取り下げ";
+
+export const trustDisputeStatusLabels: Record<string, TrustDisputeStatusLabel> = {
+  OPEN: "申し立て中",
+  RESOLVED: "解決済み",
+  WITHDRAWN: "取り下げ",
+};
+
+export async function addTrustDispute(
+  userId: string,
+  organizationId: string,
+  trustEventId: string,
+  reason: string,
+) {
+  await requireOrganizationAccess(userId, organizationId, "EDITOR");
+  const trimmed = reason.trim();
+  if (!trimmed) {
+    inputError("INVALID_REASON", "異議の理由を入力してください。");
+  }
+  if (trimmed.length > 500) {
+    inputError("INVALID_REASON", "理由は500文字以内にしてください。");
+  }
+  return prisma.$transaction(async (tx) => {
+    const event = await tx.trustEvent.findFirst({
+      where: { id: trustEventId, organizationId },
+      select: { id: true },
+    });
+    if (!event) {
+      inputError("NOT_FOUND", "信用イベントが見つかりません。");
+    }
+    const duplicate = await tx.trustDispute.findFirst({
+      where: { trustEventId, createdById: userId, status: "OPEN" },
+    });
+    if (duplicate) {
+      inputError("DUPLICATE_DISPUTE", "このイベントへの異議はすでに申し立てています。");
+    }
+    const dispute = await tx.trustDispute.create({
+      data: {
+        organizationId,
+        trustEventId,
+        reason: trimmed,
+        createdById: userId,
+      },
+    });
+    await recordAuditEvent(
+      {
+        organizationId,
+        actorUserId: userId,
+        action: "trust_dispute.created",
+        entityType: "trust_dispute",
+        entityId: dispute.id,
+        metadata: { after: { trustEventId, reason: trimmed } },
+      },
+      tx,
+    );
+    return dispute;
+  });
+}
+
+export async function resolveTrustDispute(
+  userId: string,
+  organizationId: string,
+  disputeId: string,
+  input: { status: string; resolutionNote?: string },
+) {
+  await requireOrganizationAccess(userId, organizationId, "EDITOR");
+  if (!["RESOLVED", "WITHDRAWN"].includes(input.status)) {
+    inputError("INVALID_STATUS", "解決または取り下げを選択してください。");
+  }
+  const note = input.resolutionNote?.trim() || null;
+  if (note && note.length > 500) {
+    inputError("INVALID_NOTE", "対応メモは500文字以内にしてください。");
+  }
+  if (input.status === "RESOLVED" && !note) {
+    inputError("INVALID_NOTE", "解決時は対応メモを入力してください。");
+  }
+  return prisma.$transaction(async (tx) => {
+    const dispute = await tx.trustDispute.findFirst({
+      where: { id: disputeId, organizationId },
+    });
+    if (!dispute) {
+      inputError("NOT_FOUND", "異議申し立てが見つかりません。");
+    }
+    if (dispute.status !== "OPEN") {
+      inputError("ALREADY_CLOSED", "この異議はすでに終了しています。");
+    }
+    // 取り下げは申立者本人のみ、解決はEDITOR以上（双方の合意形成は運用で行う）
+    if (input.status === "WITHDRAWN" && dispute.createdById !== userId) {
+      inputError("FORBIDDEN", "取り下げは申立者本人のみ実行できます。");
+    }
+    const updated = await tx.trustDispute.update({
+      where: { id: dispute.id },
+      data: {
+        status: input.status as "RESOLVED" | "WITHDRAWN",
+        resolutionNote: note,
+        resolvedAt: new Date(),
+      },
+    });
+    await recordAuditEvent(
+      {
+        organizationId,
+        actorUserId: userId,
+        action: "trust_dispute.closed",
+        entityType: "trust_dispute",
+        entityId: dispute.id,
+        metadata: {
+          before: { status: dispute.status },
+          after: { status: updated.status, resolutionNote: note },
+        },
+      },
+      tx,
+    );
+    return updated;
+  });
+}
+
+// 信用プロフィール: スコア化せず、種類×評価者種別の件数のみを集計する
+export async function getTrustProfile(
+  userId: string,
+  organizationId: string,
+  subjectUserId: string,
+) {
+  await requireOrganizationAccess(userId, organizationId, "VIEWER");
+  const events = await prisma.trustEvent.findMany({
+    where: { organizationId, subjectUserId },
+    orderBy: { occurredOn: "desc" },
+    include: {
+      evaluator: { select: { email: true } },
+      outcome: { select: { id: true, title: true } },
+      disputes: {
+        orderBy: { createdAt: "desc" },
+        include: { createdBy: { select: { email: true } } },
+      },
+    },
+  });
+  const subject = await prisma.user.findUnique({
+    where: { id: subjectUserId },
+    select: { email: true, name: true },
+  });
+  const counts: Record<string, { SELF: number; THIRD_PARTY: number }> = {};
+  for (const category of ["EXECUTION", "EXPERTISE", "JUDGMENT", "COOPERATION", "VERIFICATION"]) {
+    counts[category] = { SELF: 0, THIRD_PARTY: 0 };
+  }
+  for (const event of events) {
+    counts[event.category][event.evaluatorKind] += 1;
+  }
+  return { events, counts, subject };
 }

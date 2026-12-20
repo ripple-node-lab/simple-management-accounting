@@ -1,12 +1,19 @@
 import { requireOrganizationSession } from "@/server/auth/organization";
 import { prisma } from "@/server/db/prisma";
-import { addTrustEventAction, removeTrustEventAction } from "@/server/trust/actions";
+import {
+  addTrustDisputeAction,
+  addTrustEventAction,
+  removeTrustEventAction,
+  resolveTrustDisputeAction,
+} from "@/server/trust/actions";
 import {
   listTrustEvents,
   trustCategoryLabels,
   trustCertaintyLabels,
+  trustDisputeStatusLabels,
   trustEvaluatorKindLabels,
 } from "@/server/trust/service";
+import Link from "next/link";
 import { hasMinimumRole } from "@/server/rbac/roles";
 import { outcomeKindLabels } from "@/server/outcomes/validation";
 
@@ -88,7 +95,105 @@ export default async function TrustEventsPage({
                       {event.occurredOn.toISOString().slice(0, 10)}
                       {event.evaluator?.email ? ` / 記録: ${event.evaluator.email}` : ""}
                       {event.outcome ? ` / 根拠の成果: ${event.outcome.title}` : ""}
+                      {" / "}
+                      <Link
+                        href={`/organizations/${organizationId}/trust/profile/${event.subject.id}`}
+                        className="text-blue-700 hover:underline"
+                      >
+                        プロフィール
+                      </Link>
                     </p>
+                    {event.disputes.length > 0 ? (
+                      <ul className="mt-1 space-y-1">
+                        {event.disputes.map((dispute) => (
+                          <li key={dispute.id} className="text-xs">
+                            <span
+                              className={
+                                dispute.status === "OPEN"
+                                  ? "rounded-full bg-orange-100 px-2 py-0.5 font-semibold text-orange-800"
+                                  : "rounded-full bg-slate-100 px-2 py-0.5 text-slate-600"
+                              }
+                            >
+                              異議{trustDisputeStatusLabels[dispute.status]}
+                            </span>{" "}
+                            <span className="text-slate-700">{dispute.reason}</span>
+                            {dispute.resolutionNote ? (
+                              <span className="text-slate-500">
+                                （対応: {dispute.resolutionNote}）
+                              </span>
+                            ) : null}
+                            {canEdit && dispute.status === "OPEN" ? (
+                              <span className="ml-2 inline-flex gap-2">
+                                <details className="inline-block">
+                                  <summary className="inline cursor-pointer text-blue-700 hover:underline">
+                                    解決
+                                  </summary>
+                                  <form
+                                    action={resolveTrustDisputeAction}
+                                    className="mt-1 flex gap-1"
+                                  >
+                                    <input
+                                      type="hidden"
+                                      name="organizationId"
+                                      value={organizationId}
+                                    />
+                                    <input type="hidden" name="disputeId" value={dispute.id} />
+                                    <input type="hidden" name="status" value="RESOLVED" />
+                                    <input
+                                      required
+                                      name="resolutionNote"
+                                      maxLength={500}
+                                      placeholder="対応メモ"
+                                      aria-label="対応メモ"
+                                      className="w-40 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                                    />
+                                    <button className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold hover:bg-slate-50">
+                                      解決する
+                                    </button>
+                                  </form>
+                                </details>
+                                {dispute.createdById === session.user.id ? (
+                                  <form action={resolveTrustDisputeAction} className="inline">
+                                    <input
+                                      type="hidden"
+                                      name="organizationId"
+                                      value={organizationId}
+                                    />
+                                    <input type="hidden" name="disputeId" value={dispute.id} />
+                                    <input type="hidden" name="status" value="WITHDRAWN" />
+                                    <button className="text-slate-500 hover:underline">
+                                      取り下げ
+                                    </button>
+                                  </form>
+                                ) : null}
+                              </span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {canEdit ? (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-xs text-blue-700 hover:underline">
+                          異議を申し立てる
+                        </summary>
+                        <form action={addTrustDisputeAction} className="mt-1 flex gap-2">
+                          <input type="hidden" name="organizationId" value={organizationId} />
+                          <input type="hidden" name="trustEventId" value={event.id} />
+                          <input
+                            required
+                            name="reason"
+                            maxLength={500}
+                            placeholder="異議の理由"
+                            aria-label={`異議の理由（${event.category}）`}
+                            className="w-64 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                          />
+                          <button className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold hover:bg-slate-50">
+                            申し立て
+                          </button>
+                        </form>
+                      </details>
+                    ) : null}
                   </div>
                   {canEdit && (event.evaluatorId === session.user.id || isAdmin) ? (
                     <form action={removeTrustEventAction}>

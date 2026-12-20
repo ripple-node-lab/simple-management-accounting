@@ -56,6 +56,7 @@ model User {
   outcomeMetrics   OutcomeMetric[]
   outcomeEvaluations OutcomeEvaluation[]
   outcomeValuations  OutcomeValuation[]
+  trustDisputes       TrustDispute[]
   trustEventsAsSubject   TrustEvent[] @relation("TrustSubject")
   trustEventsAsEvaluator TrustEvent[] @relation("TrustEvaluator")
   transactions  Transaction[]
@@ -118,6 +119,7 @@ model Organization {
   scenarios            Scenario[]
   outcomes             Outcome[]
   trustEvents          TrustEvent[]
+  trustDisputes        TrustDispute[]
 }
 
 model Membership {
@@ -572,7 +574,30 @@ model TrustEvent {
   evaluator      User?          @relation("TrustEvaluator", fields: [evaluatorId], references: [id], onDelete: SetNull)
   outcome        Outcome?       @relation(fields: [outcomeId], references: [id], onDelete: SetNull)
 
+  disputes         TrustDispute[]
 
   @@index([organizationId, subjectUserId, occurredOn])
 }
 
+enum TrustDisputeStatus {
+  OPEN
+  RESOLVED
+  WITHDRAWN
+}
+
+model TrustDispute {
+  id             String            @id @default(cuid())
+  organizationId String
+  trustEventId   String
+  reason         String
+  status         TrustDisputeStatus @default(OPEN)
+  resolutionNote String?
+  createdById    String?
+  createdAt      DateTime          @default(now())
+  resolvedAt     DateTime?
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  trustEvent     TrustEvent        @relation(fields: [trustEventId], references: [id], onDelete: Cascade)
+  createdBy      User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, trustEventId])
+}
