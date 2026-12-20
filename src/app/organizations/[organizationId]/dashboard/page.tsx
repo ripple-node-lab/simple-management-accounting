@@ -221,6 +221,12 @@ export default async function DashboardPage({
             >
               成果台帳
             </Link>
+            <Link
+              href={`/organizations/${organizationId}/trust`}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+            >
+              信用イベント
+            </Link>
           </div>
         </header>
 
