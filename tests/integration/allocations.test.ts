@@ -125,7 +125,7 @@ describe("transaction allocations", () => {
     const rows = [{ departmentId: departmentAId, projectId: null, amount: "4000" }];
     await saveTransactionAllocations(adminId, organizationId, transaction.id, rows);
     await saveTransactionAllocations(adminId, organizationId, transaction.id, rows);
-    let events = await prisma.auditEvent.count({
+    const events = await prisma.auditEvent.count({
       where: { entityId: transaction.id, action: "transaction.allocations_updated" },
     });
     expect(events).toBe(1);
