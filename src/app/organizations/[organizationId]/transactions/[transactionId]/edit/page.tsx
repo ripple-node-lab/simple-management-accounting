@@ -29,7 +29,7 @@ export default async function EditTransactionPage({
   const { membership } = await requireOrganizationSession(organizationId, "EDITOR");
   const transaction = await prisma.transaction.findFirst({
     where: { id: transactionId, organizationId },
-    include: { category: true },
+    include: { category: true, sourceImportBatch: true },
   });
   if (!transaction) {
     notFound();
@@ -66,6 +66,17 @@ export default async function EditTransactionPage({
           <p className="mt-2 text-sm text-slate-600">
             更新と削除は監査イベントへ記録されます。削除した明細は一覧と集計から除外されます。
           </p>
+          {transaction.sourceImportBatch ? (
+            <p className="mt-2 text-sm text-slate-600">
+              CSV取込元:{" "}
+              <Link
+                href={`/organizations/${organizationId}/imports/${transaction.sourceImportBatch.id}`}
+                className="text-blue-700 hover:underline"
+              >
+                {transaction.sourceImportBatch.fileName}
+              </Link>
+            </p>
+          ) : null}
           {error ? (
             <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}

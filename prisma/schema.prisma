@@ -19,6 +19,19 @@ enum TransactionType {
   EXPENSE
 }
 
+enum ImportBatchStatus {
+  UPLOADED
+  VALIDATED
+  IMPORTING
+  IMPORTED
+  CANCELLED
+}
+
+enum ImportRowValidationStatus {
+  VALID
+  ERROR
+}
+
 model User {
   id            String        @id @default(cuid())
   email         String        @unique
@@ -33,6 +46,7 @@ model User {
   memberships   Membership[]
   auditEvents   AuditEvent[]
   transactions  Transaction[]
+  importBatches ImportBatch[]
 }
 
 model Account {
@@ -83,6 +97,7 @@ model Organization {
   auditEvents          AuditEvent[]
   categories           Category[]
   transactions         Transaction[]
+  importBatches        ImportBatch[]
 }
 
 model Membership {
@@ -126,28 +141,83 @@ model Category {
   updatedAt      DateTime        @updatedAt
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   transactions   Transaction[]
+  importRows     ImportRow[]
 
   @@unique([organizationId, type, name])
   @@index([organizationId, type, isActive, sortOrder])
 }
 
 model Transaction {
-  id             String          @id @default(cuid())
-  organizationId String
-  categoryId     String?
-  type           TransactionType
-  occurredOn     DateTime        @db.Date
-  amount         Decimal         @db.Decimal(19, 4)
-  currency       String          @default("JPY")
-  description    String?
-  createdById    String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  category       Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  createdBy      User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  id                  String          @id @default(cuid())
+  organizationId      String
+  categoryId          String?
+  type                TransactionType
+  occurredOn          DateTime        @db.Date
+  amount              Decimal         @db.Decimal(19, 4)
+  currency            String          @default("JPY")
+  description         String?
+  createdById         String?
+  sourceImportBatchId String?
+  sourceImportRowId   String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  organization        Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sourceImportBatch   ImportBatch?    @relation(fields: [sourceImportBatchId], references: [id], onDelete: SetNull)
+  category            Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdBy           User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([organizationId, occurredOn])
   @@index([organizationId, categoryId])
   @@index([organizationId, type])
+  @@index([sourceImportBatchId])
+}
+
+model ImportBatch {
+  id                    String            @id @default(cuid())
+  organizationId        String
+  fileName              String
+  status                ImportBatchStatus @default(UPLOADED)
+  hasHeader             Boolean           @default(true)
+  headers               Json?
+  mapping               Json?
+  rowCount              Int
+  validCount            Int               @default(0)
+  errorCount            Int               @default(0)
+  duplicateCount        Int               @default(0)
+  importedCount         Int               @default(0)
+  skippedDuplicateCount Int               @default(0)
+  createdById           String?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  completedAt           DateTime?
+  organization          Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy             User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  rows                  ImportRow[]
+  transactions          Transaction[]
+
+  @@index([organizationId, createdAt])
+}
+
+model ImportRow {
+  id                       String                     @id @default(cuid())
+  batchId                  String
+  rowNumber                Int
+  rawData                  Json
+  occurredOn               DateTime?                  @db.Date
+  type                     TransactionType?
+  amount                   Decimal?                   @db.Decimal(19, 4)
+  currency                 String?
+  categoryId               String?
+  categoryName             String?
+  description              String?
+  validationStatus         ImportRowValidationStatus?
+  errorMessage             String?
+  isDuplicateCandidate     Boolean                    @default(false)
+  duplicateOfTransactionId String?
+  transactionId            String?
+  batch                    ImportBatch                @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  category                 Category?                  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@unique([batchId, rowNumber])
+  @@index([batchId, validationStatus])
 }
