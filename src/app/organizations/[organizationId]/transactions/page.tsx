@@ -86,12 +86,20 @@ export default async function TransactionsPage({
               固定小数で登録された入出金ベースの明細です。会計上の利益ではありません。
             </p>
           </div>
-          <Link
-            href={`/organizations/${organizationId}/categories`}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
-          >
-            分類管理
-          </Link>
+          <div className="flex gap-2">
+            <Link
+              href={`/organizations/${organizationId}/imports`}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+            >
+              CSV取込
+            </Link>
+            <Link
+              href={`/organizations/${organizationId}/categories`}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+            >
+              分類管理
+            </Link>
+          </div>
         </header>
 
         {error ? (
