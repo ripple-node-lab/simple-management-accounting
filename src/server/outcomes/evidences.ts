@@ -200,15 +200,24 @@ export async function addOutcomeLink(
     if (duplicate) {
       inputError("DUPLICATE_LINK", "同じ関係がすでに登録されています。");
     }
-    const link = await tx.outcomeLink.create({
-      data: {
-        outcomeId,
-        departmentId,
-        projectId,
-        relation: input.relation as OutcomeLinkRelation,
-        note: input.note?.trim() ? input.note.trim().slice(0, 200) : null,
-      },
-    });
+    let link;
+    try {
+      link = await tx.outcomeLink.create({
+        data: {
+          outcomeId,
+          departmentId,
+          projectId,
+          relation: input.relation as OutcomeLinkRelation,
+          note: input.note?.trim() ? input.note.trim().slice(0, 200) : null,
+        },
+      });
+    } catch (error) {
+      // 並行登録で部分一意インデックスに衝突した場合も重複として扱う
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        inputError("DUPLICATE_LINK", "同じ関係がすでに登録されています。");
+      }
+      throw error;
+    }
     await recordAuditEvent(
       {
         organizationId,
