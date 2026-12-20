@@ -112,7 +112,10 @@ describe("trust events", () => {
       data: { organizationId: otherOrg.id, title: "x", kind: "TECHNOLOGY" },
     });
     await expect(
-      addTrustEvent(editorId, organizationId, { ...baseInput(editorId), outcomeId: otherOutcome.id }),
+      addTrustEvent(editorId, organizationId, {
+        ...baseInput(editorId),
+        outcomeId: otherOutcome.id,
+      }),
     ).rejects.toMatchObject({ code: "INVALID_OUTCOME" });
     await prisma.outcome.delete({ where: { id: otherOutcome.id } });
     await prisma.organization.delete({ where: { id: otherOrg.id } });

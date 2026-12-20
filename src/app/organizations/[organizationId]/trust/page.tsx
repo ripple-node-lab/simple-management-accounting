@@ -76,9 +76,7 @@ export default async function TrustEventsPage({
                     <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">
                       {trustCategoryLabels[event.category]}
                     </span>{" "}
-                    <span className="font-medium">
-                      {event.subject.name ?? event.subject.email}
-                    </span>{" "}
+                    <span className="font-medium">{event.subject.name ?? event.subject.email}</span>{" "}
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
                       {trustEvaluatorKindLabels[event.evaluatorKind]}
                     </span>{" "}

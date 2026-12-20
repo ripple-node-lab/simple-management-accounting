@@ -42,7 +42,9 @@ export async function addTrustEvent(
   },
 ) {
   await requireOrganizationAccess(userId, organizationId, "EDITOR");
-  if (!["EXECUTION", "EXPERTISE", "JUDGMENT", "COOPERATION", "VERIFICATION"].includes(input.category)) {
+  if (
+    !["EXECUTION", "EXPERTISE", "JUDGMENT", "COOPERATION", "VERIFICATION"].includes(input.category)
+  ) {
     inputError("INVALID_CATEGORY", "種類を選択してください。");
   }
   if (!["LOW", "MEDIUM", "HIGH"].includes(input.certainty)) {
@@ -172,4 +174,3 @@ export async function listTrustEvents(userId: string, organizationId: string) {
     },
   });
 }
-

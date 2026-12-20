@@ -59,4 +59,3 @@ export async function removeTrustEventAction(formData: FormData): Promise<void> 
   }
   withMessage(path, "success", "信用イベントを削除しました。");
 }
-
