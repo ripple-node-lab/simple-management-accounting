@@ -265,6 +265,9 @@ export async function getOutcome(userId: string, organizationId: string, outcome
         orderBy: { evaluatedOn: "desc" },
         include: { evaluator: { select: { email: true } } },
       },
+      valuations: {
+        orderBy: { valuedOn: "desc" },
+      },
     },
   });
   if (!outcome) {

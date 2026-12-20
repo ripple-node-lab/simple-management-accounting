@@ -26,9 +26,14 @@ import {
   evaluatorKindLabels,
   quarterKeyOf,
 } from "@/server/outcomes/evaluations";
+import {
+  addOutcomeValuationAction,
+  removeOutcomeValuationAction,
+} from "@/server/outcomes/valuation-actions";
+import { valuationMethodLabels, valuationUncertaintyLabels } from "@/server/outcomes/valuations";
 import { getOutcome } from "@/server/outcomes/service";
 import { outcomeKindLabels, outcomeStatusLabels } from "@/server/outcomes/validation";
-import { AccountingInputError } from "@/server/accounting/validation";
+import { AccountingInputError, formatMoney } from "@/server/accounting/validation";
 import { hasMinimumRole } from "@/server/rbac/roles";
 import { OutcomeStatus } from "@prisma/client";
 
@@ -728,6 +733,120 @@ export default async function OutcomeDetailPage({
               <div className="sm:col-span-2">
                 <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
                   評価を登録する
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </section>
+
+        <section className="mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+          <h2 className="text-lg font-semibold">参考換算</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            前提・方法・不確実性を明示した参考値です。確定の金銭価値ではなく、収支・予算・採算の集計には含まれません。金銭換算しない成果に登録する必要はありません。
+          </p>
+          {outcome.valuations.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">参考換算はまだありません。</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-slate-100">
+              {outcome.valuations.map((valuation) => (
+                <li
+                  key={valuation.id}
+                  className="flex items-start justify-between gap-3 py-2 text-sm"
+                >
+                  <div>
+                    <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-800">
+                      参考値
+                    </span>{" "}
+                    <span className="font-medium tabular-nums">
+                      {formatMoney(valuation.amount)} {valuation.currency}
+                    </span>{" "}
+                    <span className="text-xs text-slate-500">
+                      {valuationMethodLabels[valuation.method]} /{" "}
+                      {valuationUncertaintyLabels[valuation.uncertainty]} /{" "}
+                      {valuation.valuedOn.toISOString().slice(0, 10)}
+                    </span>
+                    <p className="mt-1 text-xs text-slate-600">前提: {valuation.assumptions}</p>
+                  </div>
+                  {canEdit ? (
+                    <form action={removeOutcomeValuationAction}>
+                      <input type="hidden" name="organizationId" value={organizationId} />
+                      <input type="hidden" name="outcomeId" value={outcome.id} />
+                      <input type="hidden" name="valuationId" value={valuation.id} />
+                      <button
+                        aria-label={`参考換算「${valuation.valuedOn.toISOString().slice(0, 10)}」を削除`}
+                        className="text-xs text-red-700 hover:underline"
+                      >
+                        削除
+                      </button>
+                    </form>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+          {canEdit ? (
+            <form action={addOutcomeValuationAction} className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input type="hidden" name="organizationId" value={organizationId} />
+              <input type="hidden" name="outcomeId" value={outcome.id} />
+              <label className="text-sm font-medium">
+                換算方法
+                <select
+                  name="method"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  {Object.entries(valuationMethodLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                不確実性
+                <select
+                  name="uncertainty"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  {Object.entries(valuationUncertaintyLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label.replace("不確実性: ", "")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                換算額
+                <input
+                  required
+                  name="amount"
+                  inputMode="decimal"
+                  placeholder="例: 500000"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium">
+                換算日
+                <input
+                  type="date"
+                  required
+                  name="valuedOn"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium sm:col-span-2">
+                前提
+                <textarea
+                  required
+                  name="assumptions"
+                  maxLength={500}
+                  rows={2}
+                  placeholder="例: 同等の外部委託費用（月10万円×5か月）を前提に算出。実際の削減効果は未検証。"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <div className="sm:col-span-2">
+                <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                  参考換算を登録する
                 </button>
               </div>
             </form>
