@@ -22,8 +22,17 @@ export type ManagementUnitAggregate = {
   transactionCount: number;
 };
 
+export type ManagementUnitTransaction = {
+  type: TransactionType;
+  amount: Prisma.Decimal | string;
+  departmentId?: string | null;
+  department?: { name: string } | null;
+  projectId?: string | null;
+  project?: { name: string } | null;
+};
+
 export function aggregateByManagementUnit(
-  transactions: AggregatableTransaction[],
+  transactions: ManagementUnitTransaction[],
   dimension: "department" | "project",
 ): ManagementUnitAggregate[] {
   const idField = dimension === "department" ? "departmentId" : "projectId";
@@ -71,6 +80,62 @@ export function aggregateByManagementUnit(
     }
     return leftName < rightName ? -1 : 1;
   });
+}
+
+export type AllocationFragment = {
+  transactionId: string;
+  departmentId: string | null;
+  projectId: string | null;
+  amount: Prisma.Decimal | string;
+};
+
+export type AttributableTransaction = {
+  type: TransactionType;
+  amount: Prisma.Decimal | string;
+  departmentId: string | null;
+  projectId: string | null;
+};
+
+// 配賦行がある明細は配賦額ごとに部門・プロジェクトへ按分し、
+// 配賦されなかった残額は未割当（null）として返す。配賦行がない明細は直接指定をそのまま使う。
+export function expandAllocations(
+  transactions: (AttributableTransaction & { id: string })[],
+  allocationsByTransaction: Map<string, AllocationFragment[]>,
+): AttributableTransaction[] {
+  const expanded: AttributableTransaction[] = [];
+  for (const transaction of transactions) {
+    const allocations = allocationsByTransaction.get(transaction.id) ?? [];
+    if (allocations.length === 0) {
+      expanded.push({
+        type: transaction.type,
+        amount: transaction.amount,
+        departmentId: transaction.departmentId,
+        projectId: transaction.projectId,
+      });
+      continue;
+    }
+    let allocatedTotal = new Prisma.Decimal(0);
+    for (const allocation of allocations) {
+      const amount = new Prisma.Decimal(allocation.amount.toString());
+      allocatedTotal = allocatedTotal.plus(amount);
+      expanded.push({
+        type: transaction.type,
+        amount,
+        departmentId: allocation.departmentId,
+        projectId: allocation.projectId,
+      });
+    }
+    const remainder = new Prisma.Decimal(transaction.amount.toString()).minus(allocatedTotal);
+    if (remainder.isPositive() && !remainder.isZero()) {
+      expanded.push({
+        type: transaction.type,
+        amount: remainder,
+        departmentId: null,
+        projectId: null,
+      });
+    }
+  }
+  return expanded;
 }
 
 export type MonthlyAggregate = {

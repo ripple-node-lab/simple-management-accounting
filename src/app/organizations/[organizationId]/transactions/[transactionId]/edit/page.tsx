@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { ConfirmSubmitButton } from "@/app/confirm-submit-button";
 import { notFound } from "next/navigation";
-import { TransactionType } from "@prisma/client";
+import { Prisma, TransactionType } from "@prisma/client";
 import { deleteTransactionAction, updateTransactionAction } from "@/server/accounting/actions";
+import { saveTransactionAllocationsAction } from "@/server/allocations/actions";
 import { formatDateValue } from "@/server/accounting/validation";
 import { requireOrganizationSession } from "@/server/auth/organization";
 import { prisma } from "@/server/db/prisma";
@@ -56,6 +57,42 @@ export default async function EditTransactionPage({
     },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
   });
+  const allocations = await prisma.transactionAllocation.findMany({
+    where: { organizationId, transactionId: transaction.id },
+    orderBy: { createdAt: "asc" },
+  });
+  // 配賦行で使われている無効化済み部門・プロジェクトも選択肢に残す
+  const allocationDepartmentIds = allocations
+    .map((allocation) => allocation.departmentId)
+    .filter(Boolean) as string[];
+  const allocationProjectIds = allocations
+    .map((allocation) => allocation.projectId)
+    .filter(Boolean) as string[];
+  const selectableDepartments = await prisma.department.findMany({
+    where: {
+      organizationId,
+      OR: [{ isActive: true }, { id: { in: allocationDepartmentIds } }],
+    },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
+  const selectableProjects = await prisma.project.findMany({
+    where: {
+      organizationId,
+      OR: [{ isActive: true }, { id: { in: allocationProjectIds } }],
+    },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
+  const allocatedTotal = allocations.reduce(
+    (sum, allocation) => sum.plus(allocation.amount.toString()),
+    new Prisma.Decimal(0),
+  );
+  const unallocated = new Prisma.Decimal(transaction.amount.toString()).minus(allocatedTotal);
+  const allocationRowCount = Math.min(Math.max(allocations.length + 2, 3), 8);
+  const allocationRows = Array.from(
+    { length: allocationRowCount },
+    (_, index) => allocations[index] ?? null,
+  );
+
   const auditEvents = hasMinimumRole(membership.role, "ADMIN")
     ? await prisma.auditEvent.findMany({
         where: { organizationId, entityType: "transaction", entityId: transaction.id },
@@ -94,6 +131,11 @@ export default async function EditTransactionPage({
           {error ? (
             <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
+            </p>
+          ) : null}
+          {firstParam(query.success) ? (
+            <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+              {firstParam(query.success)}
             </p>
           ) : null}
 
@@ -209,6 +251,69 @@ export default async function EditTransactionPage({
                 キャンセル
               </Link>
             </div>
+          </form>
+
+          <form
+            action={saveTransactionAllocationsAction}
+            className="mt-8 border-t border-slate-200 pt-5"
+          >
+            <input type="hidden" name="organizationId" value={organizationId} />
+            <input type="hidden" name="transactionId" value={transaction.id} />
+            <h2 className="text-sm font-semibold">部門・プロジェクトへの配賦</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              明細金額を複数の部門・プロジェクトに金額で配賦できます。配賦額の合計は明細金額を超えられません。配賦すると集計では明細の直接指定ではなく配賦行が使われ、配賦されなかった残額は未割当として表示されます。
+            </p>
+            <p className="mt-2 text-sm text-slate-600">
+              明細金額: {transaction.amount.toString()} / 配賦済: {allocatedTotal.toString()} /{" "}
+              <span className={unallocated.isZero() ? "" : "font-semibold text-amber-700"}>
+                未配賦: {unallocated.toString()}
+              </span>
+            </p>
+            <div className="mt-3 space-y-2">
+              {allocationRows.map((allocation, index) => (
+                <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_10rem]">
+                  <select
+                    name={`alloc.${index}.departmentId`}
+                    defaultValue={allocation?.departmentId ?? ""}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    aria-label={`配賦行${index + 1}の部門`}
+                  >
+                    <option value="">部門なし</option>
+                    {selectableDepartments.map((department) => (
+                      <option key={department.id} value={department.id}>
+                        {department.name}
+                        {department.isActive ? "" : "（無効）"}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    name={`alloc.${index}.projectId`}
+                    defaultValue={allocation?.projectId ?? ""}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    aria-label={`配賦行${index + 1}のプロジェクト`}
+                  >
+                    <option value="">プロジェクトなし</option>
+                    {selectableProjects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                        {project.isActive ? "" : "（無効）"}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    inputMode="decimal"
+                    name={`alloc.${index}.amount`}
+                    defaultValue={allocation ? allocation.amount.toString() : ""}
+                    placeholder="配賦額"
+                    aria-label={`配賦行${index + 1}の金額`}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              ))}
+            </div>
+            <button className="mt-3 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+              配賦を保存する
+            </button>
           </form>
 
           <form action={deleteTransactionAction} className="mt-8 border-t border-slate-200 pt-5">

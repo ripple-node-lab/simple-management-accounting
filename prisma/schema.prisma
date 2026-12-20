@@ -106,6 +106,7 @@ model Organization {
   departments          Department[]
   projects             Project[]
   budgets              Budget[]
+  allocations          TransactionAllocation[]
 }
 
 model Membership {
@@ -178,6 +179,7 @@ model Transaction {
   projectId           String?
   department          Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   project             Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  allocations         TransactionAllocation[]
 
   @@index([organizationId, occurredOn])
   @@index([organizationId, categoryId])
@@ -198,6 +200,7 @@ model Department {
   organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   transactions   Transaction[]
   budgetLines    BudgetLine[]
+  allocations    TransactionAllocation[]
 
   @@unique([organizationId, name])
   @@index([organizationId, isActive, sortOrder])
@@ -217,6 +220,7 @@ model Project {
   organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   transactions   Transaction[]
   budgetLines    BudgetLine[]
+  allocations    TransactionAllocation[]
 
   @@unique([organizationId, name])
   @@index([organizationId, isActive, sortOrder])
@@ -305,4 +309,23 @@ model ImportRow {
 
   @@unique([batchId, rowNumber])
   @@index([batchId, validationStatus])
+}
+
+model TransactionAllocation {
+  id             String       @id @default(cuid())
+  organizationId String
+  transactionId  String
+  departmentId   String?
+  projectId      String?
+  amount         Decimal      @db.Decimal(19, 4)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  transaction    Transaction  @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  department     Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  project        Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([transactionId])
+  @@index([organizationId, departmentId])
+  @@index([organizationId, projectId])
 }
