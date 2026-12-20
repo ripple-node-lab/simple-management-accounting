@@ -414,47 +414,47 @@ export default async function DashboardPage({
                 <h3 className="text-sm font-semibold text-slate-700">{unit.title}</h3>
                 {unit.rows.length ? (
                   <div className="overflow-x-auto">
-                  <table className="mt-2 min-w-full divide-y divide-slate-200 text-sm">
-                    <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-500">
-                      <tr>
-                        <th className="px-3 py-2">名称</th>
-                        <th className="px-3 py-2 text-right">収入</th>
-                        <th className="px-3 py-2 text-right">支出</th>
-                        <th className="px-3 py-2 text-right">収支差額</th>
-                        <th className="px-4 py-2 text-right">明細</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {unit.rows.map((row) => (
-                        <tr key={row.key}>
-                          <td className="px-3 py-2 font-medium">
-                            {row.unitName ?? (
-                              <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
-                                未割当
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-3 py-2 text-right text-emerald-700 tabular-nums">
-                            ¥{formatMoney(row.income)}
-                          </td>
-                          <td className="px-3 py-2 text-right text-red-700 tabular-nums">
-                            ¥{formatMoney(row.expense)}
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums">
-                            {formatSignedCurrency(row.balance)}
-                          </td>
-                          <td className="px-4 py-2 text-right">
-                            <Link
-                              href={`/organizations/${organizationId}/transactions?${unit.filterKey}=${row.unitId ?? "unassigned"}&from=${selectedMonth}-01&to=${monthEndDate}`}
-                              className="font-medium text-blue-700 hover:underline"
-                            >
-                              明細
-                            </Link>
-                          </td>
+                    <table className="mt-2 min-w-full divide-y divide-slate-200 text-sm">
+                      <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-500">
+                        <tr>
+                          <th className="px-3 py-2">名称</th>
+                          <th className="px-3 py-2 text-right">収入</th>
+                          <th className="px-3 py-2 text-right">支出</th>
+                          <th className="px-3 py-2 text-right">収支差額</th>
+                          <th className="px-4 py-2 text-right">明細</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {unit.rows.map((row) => (
+                          <tr key={row.key}>
+                            <td className="px-3 py-2 font-medium">
+                              {row.unitName ?? (
+                                <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
+                                  未割当
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2 text-right text-emerald-700 tabular-nums">
+                              ¥{formatMoney(row.income)}
+                            </td>
+                            <td className="px-3 py-2 text-right text-red-700 tabular-nums">
+                              ¥{formatMoney(row.expense)}
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {formatSignedCurrency(row.balance)}
+                            </td>
+                            <td className="px-4 py-2 text-right">
+                              <Link
+                                href={`/organizations/${organizationId}/transactions?${unit.filterKey}=${row.unitId ?? "unassigned"}&from=${selectedMonth}-01&to=${monthEndDate}`}
+                                className="font-medium text-blue-700 hover:underline"
+                              >
+                                明細
+                              </Link>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 ) : (
                   <p className="mt-2 text-sm text-slate-500">対象月の明細がありません。</p>
