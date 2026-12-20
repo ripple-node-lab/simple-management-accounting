@@ -5,6 +5,11 @@ import type { OIDCConfig } from "next-auth/providers";
 import Credentials from "next-auth/providers/credentials";
 import { z } from "zod";
 import { prisma } from "@/server/db/prisma";
+import {
+  localProductionE2ECredentialsEnabled,
+  localProductionE2EUsesLoopback,
+  parseEnv,
+} from "@/lib/env";
 
 const credentialsSchema = z.object({
   email: z.string().email(),
@@ -64,7 +69,12 @@ function configuredOidcProvider(): OIDCConfig<OidcProfile> | null {
 
 export function credentialsEnabled(): boolean {
   if (process.env.NODE_ENV === "production") {
-    return false;
+    try {
+      const env = parseEnv(process.env);
+      return localProductionE2ECredentialsEnabled(env) && localProductionE2EUsesLoopback(env);
+    } catch {
+      return false;
+    }
   }
 
   if (process.env.AUTH_ENABLE_CREDENTIALS !== undefined) {

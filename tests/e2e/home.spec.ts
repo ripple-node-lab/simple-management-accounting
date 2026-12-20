@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openTransactionEdit } from "./transaction-helpers";
 
 async function signIn(page: Page, email: string): Promise<void> {
   await page.goto("/signin");
@@ -17,6 +18,14 @@ test.describe("foundation smoke", () => {
     await expect(page.getByText("入出金ベースの収支記録")).toBeVisible();
     await expect(page.getByText("組織分離と監査イベント")).toBeVisible();
     await expect(page.getByRole("link", { name: "ログイン" })).toBeVisible();
+  });
+
+  test("reports application and database health without authentication", async ({ page }) => {
+    const response = await page.request.get("/api/health");
+
+    expect(response.status()).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({ status: "ok", database: "ok" });
   });
 
   test("shows the development sign-in form", async ({ page }) => {
@@ -103,8 +112,7 @@ test.describe("accounting registration", () => {
     await expect(page.getByText("¥1,234.5", { exact: true })).toBeVisible();
     await expect(page.getByText("-¥1,234.5", { exact: true }).first()).toBeVisible();
 
-    await page.getByRole("link", { name: "訂正・削除" }).click();
-    await expect(page).toHaveURL(/\/edit$/);
+    await openTransactionEdit(page, unique);
     await page.locator('input[name="amount"]').fill("1500");
     await page.locator('textarea[name="description"]').fill(`${unique}更新`);
     await page.getByRole("button", { name: "更新する" }).click();
@@ -115,8 +123,7 @@ test.describe("accounting registration", () => {
     await expect(page.getByText(`${unique}更新`)).toBeVisible();
     await expect(page.getByText("-¥1,500", { exact: true }).first()).toBeVisible();
 
-    await page.getByRole("link", { name: "訂正・削除" }).click();
-    await expect(page).toHaveURL(/\/edit$/);
+    await openTransactionEdit(page, `${unique}更新`);
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "削除する" }).click();
     await expect(page.getByText("明細を削除しました。")).toBeVisible();
@@ -137,8 +144,7 @@ test.describe("accounting registration", () => {
     await page.getByRole("button", { name: "登録する" }).click();
     await page.getByPlaceholder("摘要を検索").fill(unique);
     await page.getByRole("button", { name: "絞り込む" }).click();
-    await page.getByRole("link", { name: "訂正・削除" }).click();
-    await expect(page).toHaveURL(/\/edit$/);
+    await openTransactionEdit(page, unique);
 
     await expect(page.getByText("この明細の操作履歴（管理者以上）")).toBeVisible();
     await expect(page.getByText(/transaction\.created/)).toBeVisible();

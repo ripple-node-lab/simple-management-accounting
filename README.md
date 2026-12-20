@@ -4,7 +4,7 @@
 
 ## 現在の状態
 
-PR-5 の集計ダッシュボードまで実装済みです。組織ごとに分類と明細を登録・訂正・削除でき、CSVの列対応、検証、重複候補確認、部分取込、取消、取込履歴を利用できます。月別・分類別集計、12か月推移、前月比・前年同月比、未分類表示、明細へのドリルダウン、表示条件と一致するCSVエクスポートを利用できます。操作は監査イベントへ記録されます。
+PR-6 のMVP運用準備まで実装済みです。組織ごとに分類と明細を登録・訂正・削除でき、CSVの列対応、検証、重複候補確認、部分取込、取消、取込履歴を利用できます。月別・分類別集計、12か月推移、前月比・前年同月比、未分類表示、明細へのドリルダウン、表示条件と一致するCSVエクスポートを利用できます。操作は監査イベントへ記録されます。運用runbook、バックアップ方針、MVP受け入れシナリオ、production buildによるE2E検証を用意しています。
 
 ## 技術構成
 
@@ -52,11 +52,12 @@ npm run test:integration
 npm run build
 npx playwright install chromium
 npm run test:e2e
+npm run test:e2e:production
 npm run audit:prod
 docker compose config --quiet
 ```
 
-`npm run validate` で lint、format、typecheck、unit test、build を一括実行できます。統合テストとE2EテストはPostgreSQLの起動とマイグレーションが必要です。
+`npm run validate` で lint、format、typecheck、unit test、build を一括実行できます。統合テストとE2EテストはPostgreSQLの起動とマイグレーションが必要です。`npm run test:e2e:production` はproduction buildを作成し、`next start`で全E2Eを実行します。ローカル検証ではOIDCだけをloopback限定のCredentialsへ置き換えます。
 
 ## CSV取込の基本ルール
 
@@ -78,6 +79,23 @@ docker compose config --quiet
 - ダッシュボードのドリルダウンと明細一覧の期間・区分・分類フィルタは同じ条件を使う
 - CSVエクスポートは画面に表示している条件と同じ明細だけを出力し、BOM付きUTF-8で返す
 - スプレッドシートでの数式実行を避けるため、`=`, `+`, `-`, `@` で始まる文字列には先頭へ `'` を付ける
+
+## 運用ドキュメント
+
+- [運用runbook](docs/operations-runbook.md): 初期デプロイ、通常デプロイ、監視、障害対応
+- [バックアップ方針](docs/backup-policy.md): RPO/RTO、保持期間、復旧手順、復旧訓練
+- [MVP受け入れシナリオ](docs/mvp-acceptance.md): Phase 1受け入れ条件と手動/自動確認
+
+本番の初期組織は、最初のOWNERがOIDCで一度ログインした後に次で作成できます。
+
+```bash
+node scripts/create-organization.mjs \
+  --name "株式会社例" \
+  --owner-email owner@example.com \
+  --with-default-categories
+```
+
+追加ユーザーはOIDCログイン後に `scripts/add-member.mjs` でmembershipを付与します。開発用の `scripts/seed.mjs` は本番データ投入に使わないでください。
 
 ## 認証・権限・監査の基本ルール
 

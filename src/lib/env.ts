@@ -27,6 +27,7 @@ const envSchema = z.object({
     .optional(),
   AUTH_URL: httpUrlSchema.optional(),
   AUTH_ENABLE_CREDENTIALS: z.enum(["true", "false"]).optional(),
+  AUTH_ALLOW_LOCAL_PRODUCTION_E2E: z.enum(["true", "false"]).optional(),
   OIDC_ISSUER: httpUrlSchema.optional(),
   OIDC_CLIENT_ID: z.string().min(1).optional(),
   OIDC_CLIENT_SECRET: z.string().min(1).optional(),
@@ -55,6 +56,7 @@ export function parseEnv(input: Record<string, string | undefined>): AppEnv {
     AUTH_SECRET: values.AUTH_SECRET,
     AUTH_URL: values.AUTH_URL,
     AUTH_ENABLE_CREDENTIALS: values.AUTH_ENABLE_CREDENTIALS,
+    AUTH_ALLOW_LOCAL_PRODUCTION_E2E: values.AUTH_ALLOW_LOCAL_PRODUCTION_E2E,
     OIDC_ISSUER: values.OIDC_ISSUER,
     OIDC_CLIENT_ID: values.OIDC_CLIENT_ID,
     OIDC_CLIENT_SECRET: values.OIDC_CLIENT_SECRET,
@@ -64,26 +66,50 @@ export function parseEnv(input: Record<string, string | undefined>): AppEnv {
   });
 }
 
+export function localProductionE2ECredentialsEnabled(env: AppEnv): boolean {
+  return (
+    env.NODE_ENV === "production" &&
+    env.AUTH_ENABLE_CREDENTIALS === "true" &&
+    env.AUTH_ALLOW_LOCAL_PRODUCTION_E2E === "true"
+  );
+}
+
+export function localProductionE2EUsesLoopback(env: AppEnv): boolean {
+  return Boolean(
+    env.APP_URL &&
+    env.AUTH_URL &&
+    env.DATABASE_URL &&
+    isLoopbackHostname(new URL(env.APP_URL).hostname) &&
+    isLoopbackHostname(new URL(env.AUTH_URL).hostname) &&
+    isLoopbackHostname(new URL(env.DATABASE_URL).hostname),
+  );
+}
+
 export function missingProductionSecrets(env: AppEnv): string[] {
   if (env.NODE_ENV !== "production") {
     return [];
   }
 
+  const requiresOidc = !localProductionE2ECredentialsEnabled(env);
+
   return [
     env.DATABASE_URL ? null : "DATABASE_URL",
     env.AUTH_SECRET ? null : "AUTH_SECRET",
     env.AUTH_URL ? null : "AUTH_URL",
-    env.OIDC_ISSUER ? null : "OIDC_ISSUER",
-    env.OIDC_CLIENT_ID ? null : "OIDC_CLIENT_ID",
-    env.OIDC_CLIENT_SECRET ? null : "OIDC_CLIENT_SECRET",
+    requiresOidc && !env.OIDC_ISSUER ? "OIDC_ISSUER" : null,
+    requiresOidc && !env.OIDC_CLIENT_ID ? "OIDC_CLIENT_ID" : null,
+    requiresOidc && !env.OIDC_CLIENT_SECRET ? "OIDC_CLIENT_SECRET" : null,
   ].filter((value): value is string => value !== null);
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  return ["localhost", "127.0.0.1", "[::1]", "::1"].includes(hostname);
 }
 
 function isSecureProductionUrl(value: string): boolean {
   const url = new URL(value);
-  const isLoopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 
-  return url.protocol === "https:" || isLoopback;
+  return url.protocol === "https:" || isLoopbackHostname(url.hostname);
 }
 
 export function insecureProductionUrls(env: AppEnv): string[] {
@@ -122,8 +148,26 @@ export function validateEnv(input: Record<string, string | undefined> = process.
     throw new Error(`Production URLs must use HTTPS: ${insecureUrls.join(", ")}`);
   }
 
-  if (env.NODE_ENV === "production" && env.AUTH_ENABLE_CREDENTIALS === "true") {
+  if (
+    env.NODE_ENV === "production" &&
+    env.AUTH_ENABLE_CREDENTIALS === "true" &&
+    !localProductionE2ECredentialsEnabled(env)
+  ) {
     throw new Error("AUTH_ENABLE_CREDENTIALS must not be true in production");
+  }
+
+  if (localProductionE2ECredentialsEnabled(env) && !localProductionE2EUsesLoopback(env)) {
+    const nonLoopback = [
+      env.APP_URL && isLoopbackHostname(new URL(env.APP_URL).hostname) ? null : "APP_URL",
+      env.AUTH_URL && isLoopbackHostname(new URL(env.AUTH_URL).hostname) ? null : "AUTH_URL",
+      env.DATABASE_URL && isLoopbackHostname(new URL(env.DATABASE_URL).hostname)
+        ? null
+        : "DATABASE_URL",
+    ].filter((value): value is string => value !== null);
+
+    throw new Error(
+      `AUTH_ALLOW_LOCAL_PRODUCTION_E2E requires loopback configuration: ${nonLoopback.join(", ")}`,
+    );
   }
 
   const insecureSecrets = insecureProductionSecrets(env);
