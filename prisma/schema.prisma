@@ -57,6 +57,7 @@ model User {
   outcomeEvaluations OutcomeEvaluation[]
   outcomeValuations  OutcomeValuation[]
   trustDisputes       TrustDispute[]
+  decisionRecords     DecisionRecord[]
   trustEventsAsSubject   TrustEvent[] @relation("TrustSubject")
   trustEventsAsEvaluator TrustEvent[] @relation("TrustEvaluator")
   transactions  Transaction[]
@@ -120,6 +121,7 @@ model Organization {
   outcomes             Outcome[]
   trustEvents          TrustEvent[]
   trustDisputes        TrustDispute[]
+  decisionRecords      DecisionRecord[]
 }
 
 model Membership {
@@ -415,6 +417,7 @@ model Outcome {
   evaluations          OutcomeEvaluation[]
   valuations           OutcomeValuation[]
   trustEvents          TrustEvent[]
+  decisionRecords      DecisionRecord[]
 
   @@index([organizationId, status])
   @@index([organizationId, kind])
@@ -600,4 +603,22 @@ model TrustDispute {
   createdBy      User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([organizationId, trustEventId])
+}
+
+model DecisionRecord {
+  id             String       @id @default(cuid())
+  organizationId String
+  title          String
+  decision       String
+  rationale      String
+  referenceNote  String?
+  outcomeId      String?
+  decidedOn      DateTime     @db.Date
+  decidedById    String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  outcome        Outcome?     @relation(fields: [outcomeId], references: [id], onDelete: SetNull)
+  decidedBy      User?        @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, decidedOn])
 }
