@@ -55,6 +55,7 @@ model User {
   outcomeEvidences OutcomeEvidence[]
   outcomeMetrics   OutcomeMetric[]
   outcomeEvaluations OutcomeEvaluation[]
+  outcomeValuations  OutcomeValuation[]
   transactions  Transaction[]
   importBatches ImportBatch[]
 }
@@ -407,6 +408,7 @@ model Outcome {
   links                OutcomeLink[]
   metrics              OutcomeMetric[]
   evaluations          OutcomeEvaluation[]
+  valuations           OutcomeValuation[]
 
   @@index([organizationId, status])
   @@index([organizationId, kind])
@@ -504,3 +506,34 @@ model OutcomeEvaluation {
 
   @@index([outcomeId, evaluatedOn])
 }
+
+enum ValuationMethod {
+  COST_SAVING
+  MARKET_PRICE
+  REPLACEMENT_COST
+  OTHER
+}
+
+enum ValuationUncertainty {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model OutcomeValuation {
+  id             String               @id @default(cuid())
+  outcomeId      String
+  method         ValuationMethod
+  amount         Decimal              @db.Decimal(19, 4)
+  currency       String               @default("JPY")
+  assumptions    String
+  uncertainty    ValuationUncertainty
+  valuedOn       DateTime             @db.Date
+  createdById    String?
+  createdAt      DateTime             @default(now())
+  outcome        Outcome              @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
+  createdBy      User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([outcomeId])
+}
+
