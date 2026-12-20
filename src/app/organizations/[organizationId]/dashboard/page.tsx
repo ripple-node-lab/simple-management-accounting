@@ -31,7 +31,9 @@ function currentMonthJst(): string {
 function currencySymbol(currency: string): string {
   try {
     const parts = new Intl.NumberFormat("ja-JP", { style: "currency", currency }).formatToParts(0);
-    return parts.find((part) => part.type === "currency")?.value ?? currency;
+    const symbol = parts.find((part) => part.type === "currency")?.value ?? currency;
+    // IntlはJPYを全角￥で返すが、アプリ内の他画面は半角¥で統一している
+    return symbol === "￥" ? "¥" : symbol;
   } catch {
     return currency;
   }
