@@ -67,6 +67,9 @@ export async function saveTransactionAllocations(
   const normalized = normalizeAllocationInputs(inputs);
 
   return prisma.$transaction(async (tx) => {
+    // 同じ明細への同時保存を直列化するため、親明細の行ロックを先に取る。
+    // これがないと双方が相手の配賦行を削除しないままinsertし、合計が明細金額を超えうる。
+    await tx.$executeRaw`SELECT id FROM "Transaction" WHERE id = ${transactionId} AND "organizationId" = ${organizationId} FOR UPDATE`;
     const transaction = await tx.transaction.findFirst({
       where: { id: transactionId, organizationId },
       include: { allocations: true },
@@ -75,19 +78,23 @@ export async function saveTransactionAllocations(
       inputError("TRANSACTION_NOT_FOUND", "対象の明細が見つかりません。");
     }
 
+    const existingPairs = new Set(
+      transaction.allocations.map(
+        (allocation) => `${allocation.departmentId ?? ""}/${allocation.projectId ?? ""}`,
+      ),
+    );
     for (const input of normalized) {
+      const pair = `${input.departmentId ?? ""}/${input.projectId ?? ""}`;
+      // 無効化済みの配賦先は既存行の維持のみ許可し、新しい組合せへの追加は拒否する
+      const isExistingPair = existingPairs.has(pair);
       if (input.departmentId) {
         await resolveDepartment(tx, organizationId, input.departmentId, {
-          allowInactive: transaction.allocations.some(
-            (allocation) => allocation.departmentId === input.departmentId,
-          ),
+          allowInactive: isExistingPair,
         });
       }
       if (input.projectId) {
         await resolveProject(tx, organizationId, input.projectId, {
-          allowInactive: transaction.allocations.some(
-            (allocation) => allocation.projectId === input.projectId,
-          ),
+          allowInactive: isExistingPair,
         });
       }
     }

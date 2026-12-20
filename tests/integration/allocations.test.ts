@@ -192,3 +192,93 @@ describe("transaction allocations", () => {
 afterAll(async () => {
   await prisma.$disconnect();
 });
+
+describe("allocation consistency guards", () => {
+  it("rejects reducing a transaction amount below its allocation total", async () => {
+    await setup();
+    const { updateTransaction } = await import("@/server/accounting/service");
+    const transaction = await makeTransaction("10000");
+    await saveTransactionAllocations(adminId, organizationId, transaction.id, [
+      { departmentId: departmentAId, projectId: null, amount: "8000" },
+    ]);
+    await expect(
+      updateTransaction(adminId, organizationId, transaction.id, {
+        occurredOn: "2026-05-10",
+        type: "EXPENSE",
+        amount: "5000",
+        description: "減額",
+      }),
+    ).rejects.toMatchObject({ code: "ALLOCATION_EXCEEDS_AMOUNT" });
+
+    // 配賦合計以内への変更はできる
+    await expect(
+      updateTransaction(adminId, organizationId, transaction.id, {
+        occurredOn: "2026-05-10",
+        type: "EXPENSE",
+        amount: "8000",
+        description: "減額",
+      }),
+    ).resolves.toBeTruthy();
+  });
+
+  it("rejects adding new allocation combinations with inactive targets", async () => {
+    await setup();
+    const { updateDepartment } = await import("@/server/management-units/service");
+    const transaction = await makeTransaction("10000");
+    // 既存行: 営業部のみ
+    await saveTransactionAllocations(adminId, organizationId, transaction.id, [
+      { departmentId: departmentAId, projectId: null, amount: "5000" },
+    ]);
+    await updateDepartment(adminId, organizationId, departmentAId, {
+      name: "営業部",
+      isActive: false,
+    });
+
+    // 既存行の維持はできる
+    await expect(
+      saveTransactionAllocations(adminId, organizationId, transaction.id, [
+        { departmentId: departmentAId, projectId: null, amount: "5000" },
+      ]),
+    ).resolves.toMatchObject({ savedCount: 1 });
+
+    // 無効な部門×プロジェクトの新しい組合せは拒否
+    await expect(
+      saveTransactionAllocations(adminId, organizationId, transaction.id, [
+        { departmentId: departmentAId, projectId: null, amount: "4000" },
+        { departmentId: departmentAId, projectId: projectId, amount: "1000" },
+      ]),
+    ).rejects.toThrow();
+
+    await updateDepartment(adminId, organizationId, departmentAId, {
+      name: "営業部",
+      isActive: true,
+    });
+  });
+
+  it("matches allocation rows in the transaction list department filter", async () => {
+    await setup();
+    const { buildTransactionWhere } = await import("@/server/accounting/filters");
+    const transaction = await createTransaction(adminId, organizationId, {
+      occurredOn: "2026-08-03",
+      type: "EXPENSE",
+      amount: "7000",
+      description: "配賦フィルタ検証",
+    });
+    await saveTransactionAllocations(adminId, organizationId, transaction.id, [
+      { departmentId: departmentBId, projectId: null, amount: "7000" },
+    ]);
+
+    // 直接指定はないが配賦がある明細が部門フィルタにヒットする
+    const where = buildTransactionWhere(organizationId, { departmentId: departmentBId });
+    const matches = await prisma.transaction.findMany({ where, select: { id: true } });
+    expect(matches.some((entry) => entry.id === transaction.id)).toBe(true);
+
+    // 関係ない部門ではヒットしない
+    const otherWhere = buildTransactionWhere(organizationId, { departmentId: departmentAId });
+    const otherMatches = await prisma.transaction.findMany({
+      where: otherWhere,
+      select: { id: true },
+    });
+    expect(otherMatches.some((entry) => entry.id === transaction.id)).toBe(false);
+  });
+});
