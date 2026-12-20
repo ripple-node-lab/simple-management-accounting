@@ -52,6 +52,7 @@ model User {
   auditEvents   AuditEvent[]
   scenarios     Scenario[]
   outcomes      Outcome[]
+  outcomeEvidences OutcomeEvidence[]
   transactions  Transaction[]
   importBatches ImportBatch[]
 }
@@ -206,6 +207,7 @@ model Department {
   budgetLines    BudgetLine[]
   allocations    TransactionAllocation[]
   outcomes       Outcome[]
+  outcomeLinks   OutcomeLink[]
 
   @@unique([organizationId, name])
   @@index([organizationId, isActive, sortOrder])
@@ -227,6 +229,7 @@ model Project {
   budgetLines    BudgetLine[]
   allocations    TransactionAllocation[]
   outcomes       Outcome[]
+  outcomeLinks   OutcomeLink[]
 
   @@unique([organizationId, name])
   @@index([organizationId, isActive, sortOrder])
@@ -398,7 +401,51 @@ model Outcome {
   originDepartment     Department?    @relation(fields: [originDepartmentId], references: [id], onDelete: SetNull)
   originProject        Project?       @relation(fields: [originProjectId], references: [id], onDelete: SetNull)
   createdBy            User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  evidences            OutcomeEvidence[]
+  links                OutcomeLink[]
 
   @@index([organizationId, status])
   @@index([organizationId, kind])
+}
+
+enum OutcomeEvidenceKind {
+  LINK
+  DOCUMENT
+  MEASUREMENT
+}
+
+enum OutcomeLinkRelation {
+  USED_BY
+  PROPAGATED_TO
+}
+
+model OutcomeEvidence {
+  id             String              @id @default(cuid())
+  outcomeId      String
+  kind           OutcomeEvidenceKind
+  content        String
+  url            String?
+  recordedOn     DateTime            @db.Date
+  createdById    String?
+  createdAt      DateTime            @default(now())
+  outcome        Outcome             @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
+  createdBy      User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([outcomeId, recordedOn])
+}
+
+model OutcomeLink {
+  id             String              @id @default(cuid())
+  outcomeId      String
+  departmentId   String?
+  projectId      String?
+  relation       OutcomeLinkRelation
+  note           String?
+  createdAt      DateTime            @default(now())
+  outcome        Outcome             @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
+  department     Department?         @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  project        Project?            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([outcomeId, departmentId, projectId, relation])
+  @@index([outcomeId])
 }

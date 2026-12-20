@@ -247,6 +247,17 @@ export async function getOutcome(userId: string, organizationId: string, outcome
       originDepartment: { select: { name: true } },
       originProject: { select: { name: true } },
       createdBy: { select: { email: true } },
+      evidences: {
+        orderBy: { recordedOn: "desc" },
+        include: { createdBy: { select: { email: true } } },
+      },
+      links: {
+        orderBy: { createdAt: "asc" },
+        include: {
+          department: { select: { name: true } },
+          project: { select: { name: true } },
+        },
+      },
     },
   });
   if (!outcome) {
