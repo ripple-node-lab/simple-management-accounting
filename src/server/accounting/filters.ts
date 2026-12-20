@@ -43,8 +43,9 @@ export function buildTransactionWhere(
   // 配賦集計のドリルダウンで按分元の明細が抜けないようにするため。
   const unitConditions: Prisma.TransactionWhereInput[] = [];
   if (filters.departmentId === "unassigned") {
+    // 未割当は残額を構成する明細を隠さないよう直接指定なし全般を対象にする。
+    // 全額配賦済みの明細も含まれるが、一部配賦の残額元を除外するよりは安全側。
     where.departmentId = null;
-    unitConditions.push({ NOT: { allocations: { some: { departmentId: { not: null } } } } });
   } else if (filters.departmentId) {
     unitConditions.push({
       OR: [
@@ -55,7 +56,6 @@ export function buildTransactionWhere(
   }
   if (filters.projectId === "unassigned") {
     where.projectId = null;
-    unitConditions.push({ NOT: { allocations: { some: { projectId: { not: null } } } } });
   } else if (filters.projectId) {
     unitConditions.push({
       OR: [
