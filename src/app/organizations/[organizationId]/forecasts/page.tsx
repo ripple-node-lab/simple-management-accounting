@@ -115,38 +115,38 @@ export default async function ForecastsPage({
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
-              <thead className="bg-slate-50 text-left text-slate-600">
-                <tr>
-                  <th className="px-4 py-3">シナリオ名</th>
-                  <th className="px-4 py-3">方法</th>
-                  <th className="px-4 py-3">前提</th>
-                  <th className="px-4 py-3">作成</th>
-                  <th className="px-4 py-3"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {scenarios.map((scenario) => (
-                  <tr key={scenario.id}>
-                    <td className="px-4 py-3 font-medium">{scenario.name}</td>
-                    <td className="px-4 py-3">
-                      {methodLabels[scenario.method] ?? scenario.method}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">{scenario.note ?? "—"}</td>
-                    <td className="px-4 py-3 text-slate-600">
-                      {scenario.createdAt.toISOString().slice(0, 10)}
-                      {scenario.createdBy?.email ? ` / ${scenario.createdBy.email}` : ""}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/organizations/${organizationId}/forecasts/${scenario.id}`}
-                        className="text-blue-700 hover:underline"
-                      >
-                        予測を表示
-                      </Link>
-                    </td>
+                <thead className="bg-slate-50 text-left text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3">シナリオ名</th>
+                    <th className="px-4 py-3">方法</th>
+                    <th className="px-4 py-3">前提</th>
+                    <th className="px-4 py-3">作成</th>
+                    <th className="px-4 py-3"></th>
                   </tr>
-                ))}
-              </tbody>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {scenarios.map((scenario) => (
+                    <tr key={scenario.id}>
+                      <td className="px-4 py-3 font-medium">{scenario.name}</td>
+                      <td className="px-4 py-3">
+                        {methodLabels[scenario.method] ?? scenario.method}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">{scenario.note ?? "—"}</td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {scenario.createdAt.toISOString().slice(0, 10)}
+                        {scenario.createdBy?.email ? ` / ${scenario.createdBy.email}` : ""}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Link
+                          href={`/organizations/${organizationId}/forecasts/${scenario.id}`}
+                          className="text-blue-700 hover:underline"
+                        >
+                          予測を表示
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </div>
           )}

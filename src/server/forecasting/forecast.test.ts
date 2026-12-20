@@ -56,10 +56,7 @@ describe("forecastByMonthlyAverage", () => {
   });
 
   it("returns null for a type no basis month records", () => {
-    const incomeOnly = [
-      actual("2026-01", "100000", "0"),
-      actual("2026-02", "120000", "0"),
-    ];
+    const incomeOnly = [actual("2026-01", "100000", "0"), actual("2026-02", "120000", "0")];
     const result = forecastByMonthlyAverage(incomeOnly, "2026-03", 2);
     expect(result.income?.toString()).toBe("110000");
     expect(result.expense).toBeNull();
