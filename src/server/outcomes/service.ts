@@ -33,6 +33,7 @@ async function validateOrigin(
   organizationId: string,
   originDepartmentId: string | null,
   originProjectId: string | null,
+  current?: { originDepartmentId: string | null; originProjectId: string | null },
 ): Promise<void> {
   if (originDepartmentId) {
     const department = await tx.department.findFirst({
@@ -42,7 +43,9 @@ async function validateOrigin(
     if (!department) {
       inputError("INVALID_DEPARTMENT", "発生元の部門が見つかりません。");
     }
-    if (!department.isActive) {
+    // 既存のひも付けは維持できる。新規に無効な部門を指定する場合だけ拒否する
+    const unchangedDepartment = current?.originDepartmentId === originDepartmentId;
+    if (!department.isActive && !unchangedDepartment) {
       inputError("INACTIVE_DEPARTMENT", "無効化された部門は発生元に指定できません。");
     }
   }
@@ -54,7 +57,8 @@ async function validateOrigin(
     if (!project) {
       inputError("INVALID_PROJECT", "発生元のプロジェクトが見つかりません。");
     }
-    if (!project.isActive) {
+    const unchangedProject = current?.originProjectId === originProjectId;
+    if (!project.isActive && !unchangedProject) {
       inputError("INACTIVE_PROJECT", "無効化されたプロジェクトは発生元に指定できません。");
     }
   }
@@ -116,6 +120,10 @@ export async function updateOutcome(
       organizationId,
       normalized.originDepartmentId,
       normalized.originProjectId,
+      {
+        originDepartmentId: before.originDepartmentId,
+        originProjectId: before.originProjectId,
+      },
     );
     const outcome = await tx.outcome.update({
       where: { id: before.id },
@@ -163,7 +171,15 @@ export async function transitionOutcomeStatus(
     if (before.status === status) {
       return before;
     }
-    const outcome = await tx.outcome.update({ where: { id: before.id }, data: { status } });
+    // 読み取り後に無効化が確定していても書き込まないよう、条件付きで更新する
+    const updated = await tx.outcome.updateMany({
+      where: { id: before.id, isActive: true, status: before.status },
+      data: { status },
+    });
+    if (updated.count === 0) {
+      inputError("INACTIVE_OUTCOME", "無効化された成果の状態は変更できません。");
+    }
+    const outcome = await tx.outcome.findUniqueOrThrow({ where: { id: before.id } });
     await recordAuditEvent(
       {
         organizationId,

@@ -40,16 +40,23 @@ export default async function OutcomeDetailPage({
     }
     throw error;
   }
+  // 無効化済みでも現在の発生元は選択肢に残し、別項目の保存で消えないようにする
   const [departments, projects] = await Promise.all([
     prisma.department.findMany({
-      where: { organizationId, isActive: true },
+      where: {
+        organizationId,
+        OR: [{ isActive: true }, { id: outcome.originDepartmentId ?? "" }],
+      },
       orderBy: { sortOrder: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, isActive: true },
     }),
     prisma.project.findMany({
-      where: { organizationId, isActive: true },
+      where: {
+        organizationId,
+        OR: [{ isActive: true }, { id: outcome.originProjectId ?? "" }],
+      },
       orderBy: { sortOrder: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, isActive: true },
     }),
   ]);
   const canEdit = hasMinimumRole(membership.role, "EDITOR") && outcome.isActive;
@@ -170,6 +177,7 @@ export default async function OutcomeDetailPage({
                       selected={department.id === outcome.originDepartmentId}
                     >
                       {department.name}
+                      {department.isActive ? "" : "（無効）"}
                     </option>
                   ))}
                 </select>
@@ -188,6 +196,7 @@ export default async function OutcomeDetailPage({
                       selected={project.id === outcome.originProjectId}
                     >
                       {project.name}
+                      {project.isActive ? "" : "（無効）"}
                     </option>
                   ))}
                 </select>
