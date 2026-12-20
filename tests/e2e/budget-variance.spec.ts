@@ -16,9 +16,11 @@ test.describe("budget variance on dashboard", () => {
   test("shows budget vs actual rows with variance, achievement rate, and favorable labels", async ({
     page,
   }) => {
-    // 共有開発DBで再実行されても混ざらないよう、実行ごとに異なる年度を使う
+    // 共有開発DBで再実行されても混ざらないよう、実行ごとに異なる年月を使う
     const fiscalYear = 2040 + Math.floor(Math.random() * 50);
-    const targetMonth = `${fiscalYear}-04`;
+    // 開発組織は4月始まりなので、同じ年度に収まる4-12月から選ぶ
+    const monthNumber = 4 + Math.floor(Math.random() * 9);
+    const targetMonth = `${fiscalYear}-${String(monthNumber).padStart(2, "0")}`;
     const budgetName = uniqueName("E2E予実予算");
     const transactionMemo = uniqueName("予実テスト売上");
 
@@ -37,8 +39,8 @@ test.describe("budget variance on dashboard", () => {
       .filter({ hasText: budgetName })
       .getByRole("link", { name: "予算を編集" })
       .click();
-    await page.getByLabel("売上 4月").fill("1000000");
-    await page.getByLabel("交通費 4月").fill("50000");
+    await page.getByLabel(`売上 ${monthNumber}月`).fill("1000000");
+    await page.getByLabel(`交通費 ${monthNumber}月`).fill("50000");
     await page.getByRole("button", { name: "予算を保存する" }).click();
     await expect(page.getByText(/予算を2行保存しました。/)).toBeVisible();
 
