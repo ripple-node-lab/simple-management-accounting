@@ -79,7 +79,7 @@ export default async function Home() {
           </div>
           <p className="mt-4 max-w-3xl text-base leading-7 text-slate-700">
             会計に詳しくない人でも、分類と過去データを登録するだけで、企業のお金の流れ、
-            費用構造、予算と実績を直感的に理解できるツールです。現在は分類管理、手入力収支、CSV取込まで利用できます。
+            費用構造、予算と実績を直感的に理解できるツールです。現在は分類管理、手入力収支、CSV取込、集計ダッシュボードまで利用できます。
           </p>
         </div>
 
@@ -117,6 +117,12 @@ export default async function Home() {
                           className="rounded-full border border-slate-300 px-3 py-1 font-medium hover:bg-slate-50"
                         >
                           収支明細
+                        </Link>
+                        <Link
+                          href={`/organizations/${membership.organizationId}/dashboard`}
+                          className="rounded-full border border-slate-300 px-3 py-1 font-medium hover:bg-slate-50"
+                        >
+                          ダッシュボード
                         </Link>
                         <Link
                           href={`/organizations/${membership.organizationId}/categories`}

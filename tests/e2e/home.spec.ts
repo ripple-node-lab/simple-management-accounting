@@ -69,7 +69,10 @@ test.describe("accounting registration", () => {
     await page.getByRole("link", { name: "収支明細" }).click();
     await expect(page.getByRole("heading", { name: "開発株式会社 の収支明細" })).toBeVisible();
     await expect(page.getByText("未分類の少額支出")).toBeVisible();
-    await expect(page.getByRole("cell", { name: "未分類", exact: true })).toBeVisible();
+    const uncategorizedSeedRow = page.getByRole("row", { name: /未分類の少額支出/ });
+    await expect(
+      uncategorizedSeedRow.getByRole("cell", { name: "未分類", exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: "登録する" })).not.toBeVisible();
     await expect(page.getByRole("link", { name: "訂正・削除" })).not.toBeVisible();
 
