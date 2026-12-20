@@ -69,6 +69,14 @@ function parseMetricValue(value: string): Prisma.Decimal {
       "値は小数第4位までの数値で入力してください（桁区切りコンマは使えません）。",
     );
   }
+  // Decimal(19,4) に収まるよう整数部15桁までに制限し、DBエラーではなく入力エラーにする
+  const integerDigits = normalized
+    .replace(/^-/, "")
+    .split(".")[0]
+    .replace(/^0+(?=\d)/, "");
+  if (integerDigits.length > 15) {
+    inputError("INVALID_VALUE", "値は整数部15桁以内で入力してください。");
+  }
   return new Prisma.Decimal(normalized);
 }
 

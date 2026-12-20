@@ -102,6 +102,27 @@ describe("outcome metrics and evaluations", () => {
     ).rejects.toMatchObject({ code: "INVALID_VALUE" });
   });
 
+  it("rejects values exceeding 15 integer digits with input error not server error", async () => {
+    await setup();
+    const outcomeId = await newOutcome("m2c");
+    await expect(
+      addOutcomeMetric(editorId, organizationId, outcomeId, {
+        name: "巨大な値",
+        unit: "件",
+        period: "2026-04",
+        value: "1234567890123456",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_VALUE" });
+    // 15桁ちょうどは登録できる
+    const maxOk = await addOutcomeMetric(editorId, organizationId, outcomeId, {
+      name: "巨大な値",
+      unit: "件",
+      period: "2026-05",
+      value: "999999999999999",
+    });
+    expect(maxOk.value.toString()).toBe("999999999999999");
+  });
+
   it("rejects invalid period format and empty name", async () => {
     await setup();
     const outcomeId = await newOutcome("m3");
