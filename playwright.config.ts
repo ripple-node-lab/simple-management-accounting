@@ -25,5 +25,9 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    env: {
+      AUTH_URL: `${baseURL}/api/auth`,
+      AUTH_ENABLE_CREDENTIALS: "true",
+    },
   },
 });

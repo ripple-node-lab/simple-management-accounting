@@ -26,6 +26,10 @@ const envSchema = z.object({
     })
     .optional(),
   AUTH_URL: httpUrlSchema.optional(),
+  AUTH_ENABLE_CREDENTIALS: z.enum(["true", "false"]).optional(),
+  OIDC_ISSUER: httpUrlSchema.optional(),
+  OIDC_CLIENT_ID: z.string().min(1).optional(),
+  OIDC_CLIENT_SECRET: z.string().min(1).optional(),
   POSTGRES_DB: z.string().min(1).default("management_accounting"),
   POSTGRES_USER: z.string().min(1).default("app"),
   POSTGRES_PASSWORD: z.string().min(1).default("development-only"),
@@ -33,16 +37,30 @@ const envSchema = z.object({
 
 export type AppEnv = z.infer<typeof envSchema>;
 
+function withoutEmptyStrings(
+  input: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  return Object.fromEntries(
+    Object.entries(input).map(([key, value]) => [key, value === "" ? undefined : value]),
+  );
+}
+
 export function parseEnv(input: Record<string, string | undefined>): AppEnv {
+  const values = withoutEmptyStrings(input);
+
   return envSchema.parse({
-    NODE_ENV: input.NODE_ENV,
-    APP_URL: input.APP_URL,
-    DATABASE_URL: input.DATABASE_URL,
-    AUTH_SECRET: input.AUTH_SECRET,
-    AUTH_URL: input.AUTH_URL,
-    POSTGRES_DB: input.POSTGRES_DB,
-    POSTGRES_USER: input.POSTGRES_USER,
-    POSTGRES_PASSWORD: input.POSTGRES_PASSWORD,
+    NODE_ENV: values.NODE_ENV,
+    APP_URL: values.APP_URL,
+    DATABASE_URL: values.DATABASE_URL,
+    AUTH_SECRET: values.AUTH_SECRET,
+    AUTH_URL: values.AUTH_URL,
+    AUTH_ENABLE_CREDENTIALS: values.AUTH_ENABLE_CREDENTIALS,
+    OIDC_ISSUER: values.OIDC_ISSUER,
+    OIDC_CLIENT_ID: values.OIDC_CLIENT_ID,
+    OIDC_CLIENT_SECRET: values.OIDC_CLIENT_SECRET,
+    POSTGRES_DB: values.POSTGRES_DB,
+    POSTGRES_USER: values.POSTGRES_USER,
+    POSTGRES_PASSWORD: values.POSTGRES_PASSWORD,
   });
 }
 
@@ -55,6 +73,9 @@ export function missingProductionSecrets(env: AppEnv): string[] {
     env.DATABASE_URL ? null : "DATABASE_URL",
     env.AUTH_SECRET ? null : "AUTH_SECRET",
     env.AUTH_URL ? null : "AUTH_URL",
+    env.OIDC_ISSUER ? null : "OIDC_ISSUER",
+    env.OIDC_CLIENT_ID ? null : "OIDC_CLIENT_ID",
+    env.OIDC_CLIENT_SECRET ? null : "OIDC_CLIENT_SECRET",
   ].filter((value): value is string => value !== null);
 }
 
@@ -73,7 +94,18 @@ export function insecureProductionUrls(env: AppEnv): string[] {
   return [
     env.APP_URL && !isSecureProductionUrl(env.APP_URL) ? "APP_URL" : null,
     env.AUTH_URL && !isSecureProductionUrl(env.AUTH_URL) ? "AUTH_URL" : null,
+    env.OIDC_ISSUER && !isSecureProductionUrl(env.OIDC_ISSUER) ? "OIDC_ISSUER" : null,
   ].filter((value): value is string => value !== null);
+}
+
+export function insecureProductionSecrets(env: AppEnv): string[] {
+  if (env.NODE_ENV !== "production") {
+    return [];
+  }
+
+  return [env.AUTH_SECRET?.startsWith("development-only") ? "AUTH_SECRET" : null].filter(
+    (value): value is string => value !== null,
+  );
 }
 
 export function validateEnv(input: Record<string, string | undefined> = process.env): AppEnv {
@@ -88,6 +120,18 @@ export function validateEnv(input: Record<string, string | undefined> = process.
 
   if (insecureUrls.length > 0) {
     throw new Error(`Production URLs must use HTTPS: ${insecureUrls.join(", ")}`);
+  }
+
+  if (env.NODE_ENV === "production" && env.AUTH_ENABLE_CREDENTIALS === "true") {
+    throw new Error("AUTH_ENABLE_CREDENTIALS must not be true in production");
+  }
+
+  const insecureSecrets = insecureProductionSecrets(env);
+
+  if (insecureSecrets.length > 0) {
+    throw new Error(
+      `Production secrets must not use development values: ${insecureSecrets.join(", ")}`,
+    );
   }
 
   return env;

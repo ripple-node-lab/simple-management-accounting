@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { insecureProductionUrls, missingProductionSecrets, parseEnv, validateEnv } from "./env";
 
+function productionValues(overrides: Record<string, string> = {}): Record<string, string> {
+  return {
+    NODE_ENV: "production",
+    APP_URL: "https://accounting.example.com",
+    DATABASE_URL: "postgresql://app:secret@db.example.com:5432/accounting",
+    AUTH_SECRET: "a-secret-value-with-at-least-32-chars",
+    AUTH_URL: "https://accounting.example.com/api/auth",
+    OIDC_ISSUER: "https://idp.example.com/realms/example",
+    OIDC_CLIENT_ID: "management-accounting",
+    OIDC_CLIENT_SECRET: "oidc-client-secret",
+    ...overrides,
+  };
+}
+
 describe("env validation", () => {
   it("uses safe development defaults", () => {
     const env = parseEnv({});
@@ -11,13 +25,7 @@ describe("env validation", () => {
   });
 
   it("accepts complete production configuration", () => {
-    const env = validateEnv({
-      NODE_ENV: "production",
-      APP_URL: "https://accounting.example.com",
-      DATABASE_URL: "postgresql://app:secret@db.example.com:5432/accounting",
-      AUTH_SECRET: "a-secret-value-with-at-least-32-chars",
-      AUTH_URL: "https://accounting.example.com/api/auth",
-    });
+    const env = validateEnv(productionValues());
 
     expect(env.NODE_ENV).toBe("production");
     expect(missingProductionSecrets(env)).toEqual([]);
@@ -28,13 +36,29 @@ describe("env validation", () => {
     expect(() => validateEnv({ NODE_ENV: "test" })).not.toThrow();
   });
 
-  it.each(["DATABASE_URL", "AUTH_SECRET", "AUTH_URL"])("requires %s in production", (name) => {
-    const values: Record<string, string> = {
-      NODE_ENV: "production",
-      DATABASE_URL: "postgresql://app:secret@db.example.com:5432/accounting",
-      AUTH_SECRET: "a-secret-value-with-at-least-32-chars",
-      AUTH_URL: "https://accounting.example.com/api/auth",
-    };
+  it("treats empty optional variables as unset", () => {
+    const env = validateEnv({
+      NODE_ENV: "development",
+      AUTH_SECRET: "",
+      AUTH_URL: "",
+      OIDC_ISSUER: "",
+      OIDC_CLIENT_ID: "",
+      OIDC_CLIENT_SECRET: "",
+    });
+
+    expect(env.AUTH_SECRET).toBeUndefined();
+    expect(env.OIDC_ISSUER).toBeUndefined();
+  });
+
+  it.each([
+    "DATABASE_URL",
+    "AUTH_SECRET",
+    "AUTH_URL",
+    "OIDC_ISSUER",
+    "OIDC_CLIENT_ID",
+    "OIDC_CLIENT_SECRET",
+  ])("requires %s in production", (name) => {
+    const values = productionValues();
     delete values[name];
 
     expect(() => validateEnv(values)).toThrow(name);
@@ -43,6 +67,7 @@ describe("env validation", () => {
   it("rejects malformed URLs", () => {
     expect(() => parseEnv({ APP_URL: "not-a-url" })).toThrow();
     expect(() => parseEnv({ DATABASE_URL: "localhost:5432" })).toThrow();
+    expect(() => parseEnv({ OIDC_ISSUER: "not-a-url" })).toThrow();
   });
 
   it("rejects a short auth secret", () => {
@@ -56,29 +81,52 @@ describe("env validation", () => {
   it("rejects non-HTTP application URLs and non-PostgreSQL database URLs", () => {
     expect(() => parseEnv({ APP_URL: "ftp://example.com" })).toThrow();
     expect(() => parseEnv({ DATABASE_URL: "https://db.example.com" })).toThrow();
+    expect(() => parseEnv({ OIDC_ISSUER: "ftp://idp.example.com" })).toThrow();
+  });
+
+  it("rejects credential login configuration in production", () => {
+    expect(() => validateEnv(productionValues({ AUTH_ENABLE_CREDENTIALS: "true" }))).toThrow(
+      "AUTH_ENABLE_CREDENTIALS",
+    );
+  });
+
+  it("rejects the documented development auth secret in production", () => {
+    expect(() =>
+      validateEnv(productionValues({ AUTH_SECRET: "development-only-auth-secret-32chars" })),
+    ).toThrow("AUTH_SECRET");
   });
 
   it("requires HTTPS for non-loopback production URLs", () => {
-    const values = {
-      NODE_ENV: "production",
-      APP_URL: "http://accounting.example.com",
-      DATABASE_URL: "postgresql://app:secret@db.example.com:5432/accounting",
-      AUTH_SECRET: "a-secret-value-with-at-least-32-chars",
-      AUTH_URL: "https://accounting.example.com/api/auth",
-    };
+    expect(() =>
+      validateEnv(productionValues({ APP_URL: "http://accounting.example.com" })),
+    ).toThrow("APP_URL");
+  });
 
-    expect(() => validateEnv(values)).toThrow("APP_URL");
+  it("requires HTTPS for non-loopback production OIDC issuers", () => {
+    expect(() => validateEnv(productionValues({ OIDC_ISSUER: "http://idp.example.com" }))).toThrow(
+      "OIDC_ISSUER",
+    );
   });
 
   it("allows loopback HTTP URLs for local production verification", () => {
-    const env = validateEnv({
-      NODE_ENV: "production",
-      APP_URL: "http://localhost:3000",
-      DATABASE_URL: "postgresql://app:secret@db.example.com:5432/accounting",
-      AUTH_SECRET: "a-secret-value-with-at-least-32-chars",
-      AUTH_URL: "http://127.0.0.1:3000/api/auth",
-    });
+    const env = validateEnv(
+      productionValues({
+        APP_URL: "http://localhost:3000",
+        AUTH_URL: "http://127.0.0.1:3000/api/auth",
+      }),
+    );
 
     expect(insecureProductionUrls(env)).toEqual([]);
+  });
+
+  it.each(["true", "false"])(
+    "accepts explicit credential toggle %s outside production",
+    (value) => {
+      expect(parseEnv({ AUTH_ENABLE_CREDENTIALS: value }).AUTH_ENABLE_CREDENTIALS).toBe(value);
+    },
+  );
+
+  it("rejects invalid credential toggles", () => {
+    expect(() => parseEnv({ AUTH_ENABLE_CREDENTIALS: "yes" })).toThrow();
   });
 });
