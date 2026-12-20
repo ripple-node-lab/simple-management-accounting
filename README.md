@@ -4,14 +4,15 @@
 
 ## 現在の状態
 
-PR-1 の開発基盤です。収支登録やCSV取込などの業務機能はまだ実装していません。
+PR-2 の認証・組織・監査基盤まで実装済みです。収支登録やCSV取込などの業務機能はまだ実装していません。
 
 ## 技術構成
 
 - Next.js App Router / React / TypeScript strict
+- Auth.js v5（開発用Credentials、本番OIDC）
+- PostgreSQL 16 / Prisma
 - Tailwind CSS
-- PostgreSQL 16（Docker Compose、PR-2以降で接続）
-- Vitest（単体テスト）
+- Vitest（単体・統合テスト）
 - Playwright（E2E smoke test）
 - ESLint / Prettier
 - GitHub Actions CI
@@ -21,11 +22,24 @@ PR-1 の開発基盤です。収支登録やCSV取込などの業務機能はま
 ```bash
 cp .env.example .env
 npm ci
-docker compose up -d postgres
+docker compose up -d --wait postgres
+npm run db:migrate
+npm run db:seed
 npm run dev
 ```
 
 http://localhost:3000 を開きます。
+
+開発用ログインは `.env.example` の `AUTH_ENABLE_CREDENTIALS=true` により有効です。seedでは `development-organization`（開発株式会社）に次の4ロールを作成し、パスワードは全員 `development-only-password` です。
+
+| ロール | メールアドレス       |
+| ------ | -------------------- |
+| OWNER  | `owner@example.com`  |
+| ADMIN  | `admin@example.com`  |
+| EDITOR | `editor@example.com` |
+| VIEWER | `viewer@example.com` |
+
+本番ではCredentialsログインを無効化し、OIDCの `OIDC_ISSUER`、`OIDC_CLIENT_ID`、`OIDC_CLIENT_SECRET` を設定します。Auth.jsはHostヘッダーを信頼して動かすため、公開ホスト名と `X-Forwarded-Host` を正しく制御するリバースプロキシ配下で運用してください。
 
 ## 検証コマンド
 
@@ -34,14 +48,23 @@ npm run lint
 npm run format:check
 npm run typecheck
 npm run test
+npm run test:integration
 npm run build
 npx playwright install chromium
 npm run test:e2e
-npm audit --audit-level=high
+npm run audit:prod
 docker compose config --quiet
 ```
 
-`npm run validate` で lint、format、typecheck、unit test、build を一括実行できます。Playwright のブラウザは初回のみインストールが必要です。
+`npm run validate` で lint、format、typecheck、unit test、build を一括実行できます。統合テストとE2EテストはPostgreSQLの起動とマイグレーションが必要です。
+
+## 認証・権限・監査の基本ルール
+
+- ロールは `VIEWER < EDITOR < ADMIN < OWNER` の順で上位ロールが下位権限を包含する
+- 組織への所属は `memberships` で管理し、組織外ユーザーは `NOT_MEMBER` として拒否する
+- 権限不足は `INSUFFICIENT_ROLE` として拒否する
+- 監査イベントは組織ID、操作者、操作種別、対象、メタデータ、発生日時を保持し、画面表示はADMIN以上に限定する
+- 本番ではOIDCを必須とし、開発用Credentialsログインは本番で常に無効化する
 
 ## 設計上の基本ルール
 
@@ -56,8 +79,12 @@ docker compose config --quiet
 
 ```text
 src/app/          Next.js App Routerの画面
+src/server/       DB、RBAC、監査などのサーバーロジック
 src/lib/          環境変数、計算、表示などの共通ロジック
+prisma/           スキーマとマイグレーション
+scripts/          seedなどの運用スクリプト
 tests/e2e/        PlaywrightのE2Eテスト
+tests/integration/ PostgreSQLを使う統合テスト
 .github/workflows/ CI
 docker-compose.yml PostgreSQL開発環境
 ```
