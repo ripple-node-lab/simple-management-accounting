@@ -204,6 +204,12 @@ export default async function DashboardPage({
               CSV取込
             </Link>
             <Link
+              href={`/organizations/${organizationId}/profitability?month=${selectedMonth}`}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+            >
+              採算分析
+            </Link>
+            <Link
               href={`/organizations/${organizationId}/forecasts`}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
             >
