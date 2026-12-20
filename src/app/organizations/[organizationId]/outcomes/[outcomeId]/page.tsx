@@ -14,6 +14,18 @@ import {
   removeOutcomeLinkAction,
 } from "@/server/outcomes/evidence-actions";
 import { evidenceKindLabels, linkRelationLabels } from "@/server/outcomes/evidences";
+import {
+  addOutcomeEvaluationAction,
+  addOutcomeMetricAction,
+  removeOutcomeEvaluationAction,
+  removeOutcomeMetricAction,
+} from "@/server/outcomes/evaluation-actions";
+import {
+  evaluationAxisLabels,
+  evaluationRatingLabels,
+  evaluatorKindLabels,
+  quarterKeyOf,
+} from "@/server/outcomes/evaluations";
 import { getOutcome } from "@/server/outcomes/service";
 import { outcomeKindLabels, outcomeStatusLabels } from "@/server/outcomes/validation";
 import { AccountingInputError } from "@/server/accounting/validation";
@@ -67,6 +79,13 @@ export default async function OutcomeDetailPage({
     }),
   ]);
   const canEdit = hasMinimumRole(membership.role, "EDITOR") && outcome.isActive;
+  const evaluationsByQuarter = new Map<string, typeof outcome.evaluations>();
+  for (const evaluation of outcome.evaluations) {
+    const key = quarterKeyOf(evaluation.evaluatedOn);
+    const list = evaluationsByQuarter.get(key) ?? [];
+    list.push(evaluation);
+    evaluationsByQuarter.set(key, list);
+  }
   const statusOrder = Object.values(OutcomeStatus);
   const currentIndex = statusOrder.indexOf(outcome.status);
 
@@ -468,6 +487,235 @@ export default async function OutcomeDetailPage({
               <div className="sm:col-span-2">
                 <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
                   関係を登録する
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </section>
+
+        <section className="mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+          <h2 className="text-lg font-semibold">定量指標</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            件数・時間・品質などの定量指標を月単位で記録します。異なる単位の指標は合算しません。
+          </p>
+          {outcome.metrics.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">定量指標はまだありません。</p>
+          ) : (
+            <table className="mt-3 w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-slate-500">
+                  <th className="py-1">対象月</th>
+                  <th className="py-1">指標</th>
+                  <th className="py-1 text-right">値</th>
+                  <th className="py-1">メモ</th>
+                  {canEdit ? <th className="py-1" /> : null}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {outcome.metrics.map((metric) => (
+                  <tr key={metric.id}>
+                    <td className="py-2">{metric.period}</td>
+                    <td className="py-2">{metric.name}</td>
+                    <td className="py-2 text-right tabular-nums">
+                      {metric.value.toString()} {metric.unit}
+                    </td>
+                    <td className="py-2 text-xs text-slate-500">{metric.note ?? ""}</td>
+                    {canEdit ? (
+                      <td className="py-2 text-right">
+                        <form action={removeOutcomeMetricAction}>
+                          <input type="hidden" name="organizationId" value={organizationId} />
+                          <input type="hidden" name="outcomeId" value={outcome.id} />
+                          <input type="hidden" name="metricId" value={metric.id} />
+                          <button
+                            aria-label={`指標「${metric.name} ${metric.period}」を削除`}
+                            className="text-xs text-red-700 hover:underline"
+                          >
+                            削除
+                          </button>
+                        </form>
+                      </td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {canEdit ? (
+            <form action={addOutcomeMetricAction} className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input type="hidden" name="organizationId" value={organizationId} />
+              <input type="hidden" name="outcomeId" value={outcome.id} />
+              <label className="text-sm font-medium">
+                指標名
+                <input
+                  required
+                  name="name"
+                  maxLength={50}
+                  placeholder="例: 利用チーム数"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium">
+                単位
+                <input
+                  required
+                  name="unit"
+                  maxLength={20}
+                  placeholder="例: チーム"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium">
+                対象月
+                <input
+                  type="month"
+                  required
+                  name="period"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium">
+                値
+                <input
+                  required
+                  name="value"
+                  inputMode="decimal"
+                  placeholder="例: 3"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium sm:col-span-2">
+                メモ（任意）
+                <input
+                  name="note"
+                  maxLength={200}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <div className="sm:col-span-2">
+                <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                  指標を登録する
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </section>
+
+        <section className="mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+          <h2 className="text-lg font-semibold">定性評価</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            独自性・再利用可能性・戦略的重要性を根拠付きで評価します。数値スコアではなくラベルで記録し、自己評価と第三者評価を区別します。
+          </p>
+          {evaluationsByQuarter.size === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">定性評価はまだありません。</p>
+          ) : (
+            Array.from(evaluationsByQuarter.entries()).map(([quarter, evaluations]) => (
+              <div key={quarter} className="mt-3">
+                <h3 className="text-xs font-semibold text-slate-500">{quarter}</h3>
+                <ul className="mt-1 divide-y divide-slate-100">
+                  {evaluations.map((evaluation) => (
+                    <li
+                      key={evaluation.id}
+                      className="flex items-start justify-between gap-3 py-2 text-sm"
+                    >
+                      <div>
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                          {evaluationAxisLabels[evaluation.axis]}:{" "}
+                          {evaluationRatingLabels[evaluation.rating]}
+                        </span>{" "}
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                          {evaluatorKindLabels[evaluation.evaluatorKind]}
+                        </span>
+                        <p className="mt-1 text-sm">{evaluation.rationale}</p>
+                        <span className="text-xs text-slate-500">
+                          {evaluation.evaluatedOn.toISOString().slice(0, 10)}
+                          {evaluation.evaluator?.email ? ` / ${evaluation.evaluator.email}` : ""}
+                        </span>
+                      </div>
+                      {canEdit ? (
+                        <form action={removeOutcomeEvaluationAction}>
+                          <input type="hidden" name="organizationId" value={organizationId} />
+                          <input type="hidden" name="outcomeId" value={outcome.id} />
+                          <input type="hidden" name="evaluationId" value={evaluation.id} />
+                          <button
+                            aria-label={`評価「${evaluationAxisLabels[evaluation.axis]} ${evaluation.evaluatedOn.toISOString().slice(0, 10)}」を削除`}
+                            className="text-xs text-red-700 hover:underline"
+                          >
+                            削除
+                          </button>
+                        </form>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+          {canEdit ? (
+            <form action={addOutcomeEvaluationAction} className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input type="hidden" name="organizationId" value={organizationId} />
+              <input type="hidden" name="outcomeId" value={outcome.id} />
+              <label className="text-sm font-medium">
+                評価軸
+                <select
+                  name="axis"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  {Object.entries(evaluationAxisLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                評価
+                <select
+                  name="rating"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  {Object.entries(evaluationRatingLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                評価者の種別
+                <select
+                  name="evaluatorKind"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  {Object.entries(evaluatorKindLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                評価日
+                <input
+                  type="date"
+                  required
+                  name="evaluatedOn"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium sm:col-span-2">
+                根拠
+                <textarea
+                  required
+                  name="rationale"
+                  maxLength={500}
+                  rows={2}
+                  placeholder="例: 他部門2チームで再利用され、導入工数が半減した"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <div className="sm:col-span-2">
+                <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                  評価を登録する
                 </button>
               </div>
             </form>
