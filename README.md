@@ -35,6 +35,48 @@ Phase 4の機能（信用・判断記録）:
 
 操作は監査イベントへ記録されます。運用runbook、バックアップ方針、Phase 1/Phase 2受け入れシナリオ、production buildによるE2E検証を用意しています。
 
+## デモ
+
+アプリ全体の主要画面を流れるデモ動画（69秒）です。
+
+![デモ動画](docs/demo/demo.webp)
+
+[フル解像度のmp4版はこちら](docs/demo/demo.mp4)
+
+### スクリーンショット
+
+**ダッシュボード** — 月次集計・前月比・予実比較・分類別構成比・部門別/プロジェクト別集計・12か月推移
+
+![ダッシュボード](docs/demo/dashboard.png)
+
+**収支明細とCSV取込** — 明細の登録・絞り込み・訂正と、列対応つきCSV取込ウィザード
+
+![収支明細](docs/demo/transactions.png)
+
+![CSV取込](docs/demo/imports.png)
+
+**予算管理と採算分析** — 当初/修正予算版の管理と、部門・プロジェクト別の採算
+
+![予算管理](docs/demo/budgets.png)
+
+![採算分析](docs/demo/profitability.png)
+
+**成果台帳** — 非金銭的アウトカムの一覧と、ライフサイクル・証拠・定量指標・定性評価・参考換算を持つ成果詳細
+
+![成果台帳](docs/demo/outcomes.png)
+
+![成果詳細](docs/demo/outcome-detail.png)
+
+**信用イベントと信用プロフィール** — 根拠つきの信用記録・異議申し立てと、スコア化しない件数のみのプロフィール
+
+![信用イベント](docs/demo/trust.png)
+
+![信用プロフィール](docs/demo/trust-profile.png)
+
+**判断記録** — 根拠つきの判断を残す追記専用台帳
+
+![判断記録](docs/demo/decisions.png)
+
 ## 技術構成
 
 - Next.js App Router / React / TypeScript strict
