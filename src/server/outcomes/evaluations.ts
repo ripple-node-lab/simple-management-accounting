@@ -135,9 +135,13 @@ export async function removeOutcomeMetric(
   return prisma.$transaction(async (tx) => {
     const metric = await tx.outcomeMetric.findFirst({
       where: { id: metricId, outcome: { organizationId } },
+      include: { outcome: { select: { isActive: true } } },
     });
     if (!metric) {
       inputError("NOT_FOUND", "指標が見つかりません。");
+    }
+    if (!metric.outcome.isActive) {
+      inputError("INACTIVE_OUTCOME", "無効化された成果の記録は削除できません。");
     }
     await tx.outcomeMetric.delete({ where: { id: metric.id } });
     await recordAuditEvent(
@@ -238,9 +242,13 @@ export async function removeOutcomeEvaluation(
   return prisma.$transaction(async (tx) => {
     const evaluation = await tx.outcomeEvaluation.findFirst({
       where: { id: evaluationId, outcome: { organizationId } },
+      include: { outcome: { select: { isActive: true } } },
     });
     if (!evaluation) {
       inputError("NOT_FOUND", "評価が見つかりません。");
+    }
+    if (!evaluation.outcome.isActive) {
+      inputError("INACTIVE_OUTCOME", "無効化された成果の記録は削除できません。");
     }
     await tx.outcomeEvaluation.delete({ where: { id: evaluation.id } });
     await recordAuditEvent(

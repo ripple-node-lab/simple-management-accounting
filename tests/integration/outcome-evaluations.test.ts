@@ -234,6 +234,37 @@ describe("outcome metrics and evaluations", () => {
     expect(await prisma.outcomeEvaluation.findUnique({ where: { id: evaluation.id } })).toBeNull();
   });
 
+  it("cannot remove metric or evaluation from inactivated outcome", async () => {
+    await setup();
+    const outcome = await createOutcome(editorId, organizationId, {
+      title: "削除禁止対象",
+      kind: "TECHNOLOGY",
+    });
+    const metric = await addOutcomeMetric(editorId, organizationId, outcome.id, {
+      name: "件数",
+      unit: "件",
+      period: "2026-04",
+      value: "1",
+    });
+    const evaluation = await addOutcomeEvaluation(editorId, organizationId, outcome.id, {
+      axis: "OTHER",
+      rating: "LOW",
+      rationale: "x",
+      evaluatedOn: "2026-06-01",
+      evaluatorKind: "SELF",
+    });
+    await inactivateOutcome(editorId, organizationId, outcome.id);
+    await expect(removeOutcomeMetric(editorId, organizationId, metric.id)).rejects.toMatchObject({
+      code: "INACTIVE_OUTCOME",
+    });
+    await expect(
+      removeOutcomeEvaluation(editorId, organizationId, evaluation.id),
+    ).rejects.toMatchObject({ code: "INACTIVE_OUTCOME" });
+    // 記録は残っている
+    expect(await prisma.outcomeMetric.findUnique({ where: { id: metric.id } })).not.toBeNull();
+    expect(await prisma.outcomeEvaluation.findUnique({ where: { id: evaluation.id } })).not.toBeNull();
+  });
+
   it("evaluation date is validated", async () => {
     await setup();
     const outcomeId = await newOutcome("m9");
