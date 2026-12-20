@@ -5,6 +5,8 @@ export type TransactionFilters = {
   q?: string;
   type?: string;
   categoryId?: string;
+  departmentId?: string;
+  projectId?: string;
   from?: string;
   to?: string;
 };
@@ -36,6 +38,16 @@ export function buildTransactionWhere(
     where.categoryId = null;
   } else if (filters.categoryId) {
     where.categoryId = filters.categoryId;
+  }
+  if (filters.departmentId === "unassigned") {
+    where.departmentId = null;
+  } else if (filters.departmentId) {
+    where.departmentId = filters.departmentId;
+  }
+  if (filters.projectId === "unassigned") {
+    where.projectId = null;
+  } else if (filters.projectId) {
+    where.projectId = filters.projectId;
   }
 
   const from = parseDateBoundary(filters.from);

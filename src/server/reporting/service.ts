@@ -2,17 +2,26 @@ import { requireOrganizationAccess } from "@/server/rbac";
 import { prisma } from "@/server/db/prisma";
 import {
   addMonthsUtc,
+  aggregateByManagementUnit,
   aggregateDashboard,
+  monthKeyUtc,
   monthStartUtc,
   parseMonthInput,
   type DashboardAggregation,
+  type ManagementUnitAggregate,
 } from "./aggregation";
+
+export type DashboardReport = {
+  aggregation: DashboardAggregation;
+  departments: ManagementUnitAggregate[];
+  projects: ManagementUnitAggregate[];
+};
 
 export async function getDashboardAggregation(
   userId: string,
   organizationId: string,
   selectedMonth: string,
-): Promise<DashboardAggregation> {
+): Promise<DashboardReport> {
   await requireOrganizationAccess(userId, organizationId, "VIEWER");
   const { year, month } = parseMonthInput(selectedMonth);
   const selectedStart = monthStartUtc(year, month);
@@ -32,8 +41,20 @@ export async function getDashboardAggregation(
       amount: true,
       categoryId: true,
       category: { select: { name: true } },
+      departmentId: true,
+      department: { select: { name: true } },
+      projectId: true,
+      project: { select: { name: true } },
     },
   });
 
-  return aggregateDashboard(transactions, selectedMonth);
+  const selectedMonthTransactions = transactions.filter(
+    (transaction) => monthKeyUtc(transaction.occurredOn) === selectedMonth,
+  );
+
+  return {
+    aggregation: aggregateDashboard(transactions, selectedMonth),
+    departments: aggregateByManagementUnit(selectedMonthTransactions, "department"),
+    projects: aggregateByManagementUnit(selectedMonthTransactions, "project"),
+  };
 }

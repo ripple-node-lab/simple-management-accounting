@@ -98,6 +98,8 @@ model Organization {
   categories           Category[]
   transactions         Transaction[]
   importBatches        ImportBatch[]
+  departments          Department[]
+  projects             Project[]
 }
 
 model Membership {
@@ -165,11 +167,50 @@ model Transaction {
   sourceImportBatch   ImportBatch?    @relation(fields: [sourceImportBatchId], references: [id], onDelete: SetNull)
   category            Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   createdBy           User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  departmentId        String?
+  projectId           String?
+  department          Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  project             Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, occurredOn])
   @@index([organizationId, categoryId])
   @@index([organizationId, type])
   @@index([sourceImportBatchId])
+  @@index([organizationId, departmentId])
+  @@index([organizationId, projectId])
+}
+
+model Department {
+  id             String        @id @default(cuid())
+  organizationId String
+  name           String
+  sortOrder      Int           @default(0)
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  transactions   Transaction[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive, sortOrder])
+}
+
+model Project {
+  id             String        @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  startOn        DateTime?     @db.Date
+  endOn          DateTime?     @db.Date
+  sortOrder      Int           @default(0)
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  transactions   Transaction[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive, sortOrder])
 }
 
 model ImportBatch {

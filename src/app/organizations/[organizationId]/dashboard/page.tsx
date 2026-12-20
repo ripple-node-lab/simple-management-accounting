@@ -75,8 +75,10 @@ export default async function DashboardPage({
     where: { id: organizationId },
     select: { name: true, defaultCurrency: true },
   });
-  const aggregation = await getDashboardAggregation(session.user.id, organizationId, selectedMonth);
+  const report = await getDashboardAggregation(session.user.id, organizationId, selectedMonth);
+  const aggregation = report.aggregation;
   const { year, month } = parseMonthInput(selectedMonth);
+  const monthEndDate = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   const selectedStart = monthStartUtc(year, month);
   const firstDay = formatDateValue(selectedStart);
   const lastDay = formatDateValue(new Date(addMonthsUtc(selectedStart, 1).getTime() - 1));
@@ -392,6 +394,74 @@ export default async function DashboardPage({
               </table>
             </div>
           )}
+        </section>
+
+        <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+          <div className="border-b border-slate-200 px-5 py-4">
+            <h2 className="text-lg font-semibold">対象月の部門別・プロジェクト別集計</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              部門・プロジェクトの関連付けは任意です。未割当の金額は独立した行として表示します。共通費の按分配賦は今後の機能です。
+            </p>
+          </div>
+          <div className="grid gap-6 p-5 lg:grid-cols-2">
+            {(
+              [
+                { title: "部門別", rows: report.departments, filterKey: "departmentId" },
+                { title: "プロジェクト別", rows: report.projects, filterKey: "projectId" },
+              ] as const
+            ).map((unit) => (
+              <div key={unit.title}>
+                <h3 className="text-sm font-semibold text-slate-700">{unit.title}</h3>
+                {unit.rows.length ? (
+                  <div className="overflow-x-auto">
+                    <table className="mt-2 min-w-full divide-y divide-slate-200 text-sm">
+                      <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-500">
+                        <tr>
+                          <th className="px-3 py-2">名称</th>
+                          <th className="px-3 py-2 text-right">収入</th>
+                          <th className="px-3 py-2 text-right">支出</th>
+                          <th className="px-3 py-2 text-right">収支差額</th>
+                          <th className="px-4 py-2 text-right">明細</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {unit.rows.map((row) => (
+                          <tr key={row.key}>
+                            <td className="px-3 py-2 font-medium">
+                              {row.unitName ?? (
+                                <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
+                                  未割当
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2 text-right text-emerald-700 tabular-nums">
+                              ¥{formatMoney(row.income)}
+                            </td>
+                            <td className="px-3 py-2 text-right text-red-700 tabular-nums">
+                              ¥{formatMoney(row.expense)}
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {formatSignedCurrency(row.balance)}
+                            </td>
+                            <td className="px-4 py-2 text-right">
+                              <Link
+                                href={`/organizations/${organizationId}/transactions?${unit.filterKey}=${row.unitId ?? "unassigned"}&from=${selectedMonth}-01&to=${monthEndDate}`}
+                                className="font-medium text-blue-700 hover:underline"
+                              >
+                                明細
+                              </Link>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-sm text-slate-500">対象月の明細がありません。</p>
+                )}
+              </div>
+            ))}
+          </div>
         </section>
 
         <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
