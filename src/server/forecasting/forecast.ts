@@ -6,6 +6,9 @@ export type MonthlyTypeTotals = {
   income: Prisma.Decimal;
   expense: Prisma.Decimal;
   hasActuals: boolean;
+  // その月に収入/支出の明細が1件でもあるか。ない型は未記録の可能性があるため0円と断言しない。
+  hasIncome: boolean;
+  hasExpense: boolean;
 };
 
 export type ForecastMonthResult = {
@@ -43,12 +46,13 @@ export function forecastByMonthlyAverage(
     return { month: targetMonth, income: null, expense: null, basisMonths: [] };
   }
   const count = new Prisma.Decimal(candidates.length);
-  const income = candidates
-    .reduce((sum, entry) => sum.plus(entry.income), new Prisma.Decimal(0))
-    .div(count);
-  const expense = candidates
-    .reduce((sum, entry) => sum.plus(entry.expense), new Prisma.Decimal(0))
-    .div(count);
+  // 母数となる全月で1件も明細がない型は、0円ではなく算出不可とする
+  const income = candidates.some((entry) => entry.hasIncome)
+    ? candidates.reduce((sum, entry) => sum.plus(entry.income), new Prisma.Decimal(0)).div(count)
+    : null;
+  const expense = candidates.some((entry) => entry.hasExpense)
+    ? candidates.reduce((sum, entry) => sum.plus(entry.expense), new Prisma.Decimal(0)).div(count)
+    : null;
   return {
     month: targetMonth,
     income,
@@ -69,8 +73,8 @@ export function forecastBySameMonthLastYear(
   }
   return {
     month: targetMonth,
-    income: new Prisma.Decimal(actual.income.toString()),
-    expense: new Prisma.Decimal(actual.expense.toString()),
+    income: actual.hasIncome ? new Prisma.Decimal(actual.income.toString()) : null,
+    expense: actual.hasExpense ? new Prisma.Decimal(actual.expense.toString()) : null,
     basisMonths: [key],
   };
 }
@@ -86,12 +90,16 @@ export function aggregateMonthlyTypeTotals(
       income: new Prisma.Decimal(0),
       expense: new Prisma.Decimal(0),
       hasActuals: true,
+      hasIncome: false,
+      hasExpense: false,
     };
     const amount = new Prisma.Decimal(transaction.amount.toString());
     if (transaction.type === "INCOME") {
       existing.income = existing.income.plus(amount);
+      existing.hasIncome = true;
     } else {
       existing.expense = existing.expense.plus(amount);
+      existing.hasExpense = true;
     }
     map.set(key, existing);
   }

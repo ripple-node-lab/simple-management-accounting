@@ -14,6 +14,8 @@ function actual(month: string, income: string, expense: string): MonthlyTypeTota
     income: new Prisma.Decimal(income),
     expense: new Prisma.Decimal(expense),
     hasActuals: true,
+    hasIncome: new Prisma.Decimal(income).greaterThan(0),
+    hasExpense: new Prisma.Decimal(expense).greaterThan(0),
   };
 }
 
@@ -50,6 +52,16 @@ describe("forecastByMonthlyAverage", () => {
   it("returns null when no lookback month has actuals", () => {
     const result = forecastByMonthlyAverage([], "2026-04", 3);
     expect(result.income).toBeNull();
+    expect(result.expense).toBeNull();
+  });
+
+  it("returns null for a type no basis month records", () => {
+    const incomeOnly = [
+      actual("2026-01", "100000", "0"),
+      actual("2026-02", "120000", "0"),
+    ];
+    const result = forecastByMonthlyAverage(incomeOnly, "2026-03", 2);
+    expect(result.income?.toString()).toBe("110000");
     expect(result.expense).toBeNull();
   });
 
