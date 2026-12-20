@@ -7,6 +7,13 @@ import {
   transitionOutcomeStatusAction,
   updateOutcomeAction,
 } from "@/server/outcomes/actions";
+import {
+  addOutcomeEvidenceAction,
+  addOutcomeLinkAction,
+  removeOutcomeEvidenceAction,
+  removeOutcomeLinkAction,
+} from "@/server/outcomes/evidence-actions";
+import { evidenceKindLabels, linkRelationLabels } from "@/server/outcomes/evidences";
 import { getOutcome } from "@/server/outcomes/service";
 import { outcomeKindLabels, outcomeStatusLabels } from "@/server/outcomes/validation";
 import { AccountingInputError } from "@/server/accounting/validation";
@@ -258,6 +265,213 @@ export default async function OutcomeDetailPage({
               </div>
             </dl>
           )}
+        </section>
+
+        <section className="mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+          <h2 className="text-lg font-semibold">証拠</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            成果の根拠となるリンク・文書・数値を記録します。評価時点と区別して残します。
+          </p>
+          {outcome.evidences.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">証拠はまだありません。</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-slate-100">
+              {outcome.evidences.map((evidence) => (
+                <li
+                  key={evidence.id}
+                  className="flex items-start justify-between gap-3 py-2 text-sm"
+                >
+                  <div>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                      {evidenceKindLabels[evidence.kind]}
+                    </span>{" "}
+                    <span className="font-medium">{evidence.content}</span>
+                    {evidence.url ? (
+                      <>
+                        {" "}
+                        <a
+                          href={evidence.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-blue-700 hover:underline"
+                        >
+                          リンク
+                        </a>
+                      </>
+                    ) : null}
+                    <span className="ml-2 text-xs text-slate-500">
+                      {evidence.recordedOn.toISOString().slice(0, 10)}
+                    </span>
+                  </div>
+                  {canEdit ? (
+                    <form action={removeOutcomeEvidenceAction}>
+                      <input type="hidden" name="organizationId" value={organizationId} />
+                      <input type="hidden" name="outcomeId" value={outcome.id} />
+                      <input type="hidden" name="evidenceId" value={evidence.id} />
+                      <button
+                        aria-label={`証拠「${evidence.content}」を削除`}
+                        className="text-xs text-red-700 hover:underline"
+                      >
+                        削除
+                      </button>
+                    </form>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+          {canEdit ? (
+            <form action={addOutcomeEvidenceAction} className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input type="hidden" name="organizationId" value={organizationId} />
+              <input type="hidden" name="outcomeId" value={outcome.id} />
+              <label className="text-sm font-medium">
+                証拠の種類
+                <select
+                  name="kind"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  {Object.entries(evidenceKindLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                記録日
+                <input
+                  type="date"
+                  name="recordedOn"
+                  required
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium sm:col-span-2">
+                内容
+                <input
+                  required
+                  name="content"
+                  maxLength={500}
+                  placeholder="例: 社内勉強会で3回利用された"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium sm:col-span-2">
+                URL（リンクの場合は必須）
+                <input
+                  name="url"
+                  placeholder="https://example.com/evidence"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <div className="sm:col-span-2">
+                <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                  証拠を登録する
+                </button>
+              </div>
+            </form>
+          ) : null}
+        </section>
+
+        <section className="mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+          <h2 className="text-lg font-semibold">利用先・波及先</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            成果が使われた部門や波及したプロジェクトを参照情報として記録します。集計の帰属は発生元のみで、ここに登録しても重複集計されません。
+          </p>
+          {outcome.links.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">関係はまだありません。</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-slate-100">
+              {outcome.links.map((link) => (
+                <li key={link.id} className="flex items-start justify-between gap-3 py-2 text-sm">
+                  <div>
+                    <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-800">
+                      {linkRelationLabels[link.relation]}
+                    </span>{" "}
+                    <span className="font-medium">
+                      {link.department?.name ?? link.project?.name}
+                    </span>
+                    {link.note ? (
+                      <span className="ml-2 text-xs text-slate-500">{link.note}</span>
+                    ) : null}
+                  </div>
+                  {canEdit ? (
+                    <form action={removeOutcomeLinkAction}>
+                      <input type="hidden" name="organizationId" value={organizationId} />
+                      <input type="hidden" name="outcomeId" value={outcome.id} />
+                      <input type="hidden" name="linkId" value={link.id} />
+                      <button
+                        aria-label={`関係「${link.department?.name ?? link.project?.name}」を削除`}
+                        className="text-xs text-red-700 hover:underline"
+                      >
+                        削除
+                      </button>
+                    </form>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+          {canEdit ? (
+            <form action={addOutcomeLinkAction} className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input type="hidden" name="organizationId" value={organizationId} />
+              <input type="hidden" name="outcomeId" value={outcome.id} />
+              <label className="text-sm font-medium">
+                関係
+                <select
+                  name="relation"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  {Object.entries(linkRelationLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                メモ（任意）
+                <input
+                  name="note"
+                  maxLength={200}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium">
+                部門（どちらか一方）
+                <select
+                  name="departmentId"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  <option value="">指定なし</option>
+                  {departments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                プロジェクト（どちらか一方）
+                <select
+                  name="projectId"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  <option value="">指定なし</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="sm:col-span-2">
+                <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                  関係を登録する
+                </button>
+              </div>
+            </form>
+          ) : null}
         </section>
 
         {canEdit ? (
