@@ -66,7 +66,7 @@ export async function addOutcomeEvidence(
   if (content.length > 500) {
     inputError("INVALID_CONTENT", "内容は500文字以内にしてください。");
   }
-  const url = input.url?.trim() || null;
+  let url = input.url?.trim() || null;
   if (url) {
     let parsed: URL;
     try {
@@ -77,6 +77,9 @@ export async function addOutcomeEvidence(
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       inputError("INVALID_URL", "URLはhttpまたはhttpsで入力してください。");
     }
+    // ブラウザで相対パスとして解釈されないよう正規化して保存する
+    // （例: "https:example.com/x" はそのままだとアプリ内パスに遷移する）
+    url = parsed.href;
   }
   if (input.kind === "LINK" && !url) {
     inputError("INVALID_URL", "リンクの場合はURLを入力してください。");
