@@ -215,6 +215,12 @@ export default async function DashboardPage({
             >
               予測シナリオ
             </Link>
+            <Link
+              href={`/organizations/${organizationId}/outcomes`}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+            >
+              成果台帳
+            </Link>
           </div>
         </header>
 
