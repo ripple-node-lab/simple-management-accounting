@@ -8,6 +8,7 @@ import {
   trustEvaluatorKindLabels,
 } from "@/server/trust/service";
 import { hasMinimumRole } from "@/server/rbac/roles";
+import { outcomeKindLabels } from "@/server/outcomes/validation";
 
 function firstParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
@@ -33,8 +34,7 @@ export default async function TrustEventsPage({
     prisma.outcome.findMany({
       where: { organizationId, isActive: true },
       orderBy: { createdAt: "desc" },
-      select: { id: true, title: true },
-      take: 100,
+      select: { id: true, title: true, kind: true, createdAt: true },
     }),
   ]);
   const canEdit = hasMinimumRole(membership.role, "EDITOR");
@@ -44,7 +44,7 @@ export default async function TrustEventsPage({
     <main className="min-h-screen bg-slate-50 px-6 py-8 text-slate-950">
       <div className="mx-auto max-w-3xl">
         <a
-          href={`/organizations/${organizationId}`}
+          href={`/organizations/${organizationId}/dashboard`}
           className="text-sm text-slate-500 hover:underline"
         >
           ← ダッシュボード
@@ -124,7 +124,9 @@ export default async function TrustEventsPage({
                 >
                   {members.map((member) => (
                     <option key={member.user.id} value={member.user.id}>
-                      {member.user.name ?? member.user.email}
+                      {member.user.name
+                        ? `${member.user.name}（${member.user.email}）`
+                        : member.user.email}
                       {member.user.id === session.user.id ? "（自分）" : ""}
                     </option>
                   ))}
@@ -174,7 +176,8 @@ export default async function TrustEventsPage({
                   <option value="">指定なし</option>
                   {outcomes.map((outcome) => (
                     <option key={outcome.id} value={outcome.id}>
-                      {outcome.title}
+                      {outcome.title}（{outcomeKindLabels[outcome.kind]}・
+                      {outcome.createdAt.toISOString().slice(0, 10)}）
                     </option>
                   ))}
                 </select>
