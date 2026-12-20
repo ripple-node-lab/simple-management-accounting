@@ -14,19 +14,25 @@ enum Role {
   VIEWER
 }
 
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
 model User {
-  id            String       @id @default(cuid())
-  email         String       @unique
+  id            String        @id @default(cuid())
+  email         String        @unique
   name          String?
   passwordHash  String?
   emailVerified DateTime?
   image         String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
   accounts      Account[]
   sessions      Session[]
   memberships   Membership[]
   auditEvents   AuditEvent[]
+  transactions  Transaction[]
 }
 
 model Account {
@@ -67,14 +73,16 @@ model VerificationToken {
 }
 
 model Organization {
-  id                   String       @id @default(cuid())
+  id                   String        @id @default(cuid())
   name                 String
-  defaultCurrency      String       @default("JPY")
-  fiscalYearStartMonth Int          @default(4)
-  createdAt            DateTime     @default(now())
-  updatedAt            DateTime     @updatedAt
+  defaultCurrency      String        @default("JPY")
+  fiscalYearStartMonth Int           @default(4)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
   memberships          Membership[]
   auditEvents          AuditEvent[]
+  categories           Category[]
+  transactions         Transaction[]
 }
 
 model Membership {
@@ -92,17 +100,54 @@ model Membership {
 }
 
 model AuditEvent {
-  id             String        @id @default(cuid())
+  id             String       @id @default(cuid())
   organizationId String
   actorUserId    String?
   action         String
   entityType     String
   entityId       String?
   metadata       Json?
-  createdAt      DateTime      @default(now())
-  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  actor          User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor          User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, createdAt])
   @@index([actorUserId, createdAt])
+}
+
+model Category {
+  id             String          @id @default(cuid())
+  organizationId String
+  name           String
+  type           TransactionType
+  sortOrder      Int             @default(0)
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  transactions   Transaction[]
+
+  @@unique([organizationId, type, name])
+  @@index([organizationId, type, isActive, sortOrder])
+}
+
+model Transaction {
+  id             String          @id @default(cuid())
+  organizationId String
+  categoryId     String?
+  type           TransactionType
+  occurredOn     DateTime        @db.Date
+  amount         Decimal         @db.Decimal(19, 4)
+  currency       String          @default("JPY")
+  description    String?
+  createdById    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category       Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdBy      User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, occurredOn])
+  @@index([organizationId, categoryId])
+  @@index([organizationId, type])
 }
