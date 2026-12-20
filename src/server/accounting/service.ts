@@ -153,10 +153,13 @@ export async function updateCategory(
       }
 
       const transactionCount = await tx.transaction.count({ where: { categoryId } });
-      if (transactionCount > 0 && normalized.type !== existing.type) {
+      const budgetLineCount = await tx.budgetLine.count({ where: { categoryId } });
+      if ((transactionCount > 0 || budgetLineCount > 0) && normalized.type !== existing.type) {
         inputError(
           "CATEGORY_TYPE_LOCKED",
-          "この分類を使う明細があるため、収支区分は変更できません。",
+          transactionCount > 0
+            ? "この分類を使う明細があるため、収支区分は変更できません。"
+            : "この分類に登録済みの予算があるため、収支区分は変更できません。",
         );
       }
 
