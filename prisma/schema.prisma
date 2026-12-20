@@ -50,6 +50,7 @@ model User {
   sessions      Session[]
   memberships   Membership[]
   auditEvents   AuditEvent[]
+  scenarios     Scenario[]
   transactions  Transaction[]
   importBatches ImportBatch[]
 }
@@ -107,6 +108,7 @@ model Organization {
   projects             Project[]
   budgets              Budget[]
   allocations          TransactionAllocation[]
+  scenarios            Scenario[]
 }
 
 model Membership {
@@ -328,4 +330,26 @@ model TransactionAllocation {
   @@index([transactionId])
   @@index([organizationId, departmentId])
   @@index([organizationId, projectId])
+}
+
+enum ForecastMethod {
+  MONTHLY_AVERAGE
+  SAME_MONTH_LAST_YEAR
+}
+
+model Scenario {
+  id             String         @id @default(cuid())
+  organizationId String
+  name           String
+  method         ForecastMethod
+  parameters     Json?
+  note           String?
+  createdById    String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy      User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, name])
+  @@index([organizationId, createdAt])
 }
