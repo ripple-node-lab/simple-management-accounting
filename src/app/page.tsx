@@ -104,14 +104,35 @@ export default async function Home() {
               {memberships.length ? (
                 <ul className="mt-4 space-y-3 text-sm">
                   {memberships.map((membership) => (
-                    <li
-                      key={membership.organizationId}
-                      className="flex items-center justify-between gap-4"
-                    >
-                      <span>{membership.organizationName}</span>
-                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium">
-                        {roleLabels[membership.role]}
-                      </span>
+                    <li key={membership.organizationId} className="space-y-2">
+                      <div className="flex items-center justify-between gap-4">
+                        <span>{membership.organizationName}</span>
+                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium">
+                          {roleLabels[membership.role]}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2 text-xs">
+                        <Link
+                          href={`/organizations/${membership.organizationId}/transactions`}
+                          className="rounded-full border border-slate-300 px-3 py-1 font-medium hover:bg-slate-50"
+                        >
+                          収支明細
+                        </Link>
+                        <Link
+                          href={`/organizations/${membership.organizationId}/categories`}
+                          className="rounded-full border border-slate-300 px-3 py-1 font-medium hover:bg-slate-50"
+                        >
+                          分類管理
+                        </Link>
+                        {hasMinimumRole(membership.role, "ADMIN") ? (
+                          <Link
+                            href={`/organizations/${membership.organizationId}/audit`}
+                            className="rounded-full border border-slate-300 px-3 py-1 font-medium hover:bg-slate-50"
+                          >
+                            操作履歴
+                          </Link>
+                        ) : null}
+                      </div>
                     </li>
                   ))}
                 </ul>

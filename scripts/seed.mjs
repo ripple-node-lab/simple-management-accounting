@@ -28,6 +28,7 @@ try {
   });
 
   const passwordHash = await bcrypt.hash(password, 12);
+  const usersByEmail = new Map();
 
   for (const seedUser of users) {
     const user = await prisma.user.upsert({
@@ -39,6 +40,7 @@ try {
         passwordHash,
       },
     });
+    usersByEmail.set(user.email, user);
 
     await prisma.membership.upsert({
       where: {
@@ -52,6 +54,77 @@ try {
         userId: user.id,
         organizationId: organization.id,
         role: seedUser.role,
+      },
+    });
+  }
+
+  const categories = [
+    { id: "seed-category-sales", name: "売上", type: "INCOME", sortOrder: 10 },
+    { id: "seed-category-transport", name: "交通費", type: "EXPENSE", sortOrder: 10 },
+    { id: "seed-category-supplies", name: "消耗品費", type: "EXPENSE", sortOrder: 20 },
+  ];
+
+  for (const category of categories) {
+    await prisma.category.upsert({
+      where: { id: category.id },
+      update: {
+        name: category.name,
+        type: category.type,
+        sortOrder: category.sortOrder,
+        isActive: true,
+      },
+      create: {
+        ...category,
+        organizationId: organization.id,
+      },
+    });
+  }
+
+  const owner = usersByEmail.get("owner@example.com");
+  const transactions = [
+    {
+      id: "seed-transaction-sales-20261205",
+      type: "INCOME",
+      occurredOn: new Date("2026-12-05T00:00:00.000Z"),
+      amount: "300000",
+      currency: "JPY",
+      categoryId: "seed-category-sales",
+      description: "12月分サービス売上",
+    },
+    {
+      id: "seed-transaction-transport-20261210",
+      type: "EXPENSE",
+      occurredOn: new Date("2026-12-10T00:00:00.000Z"),
+      amount: "12500",
+      currency: "JPY",
+      categoryId: "seed-category-transport",
+      description: "営業訪問の交通費",
+    },
+    {
+      id: "seed-transaction-uncategorized-20261215",
+      type: "EXPENSE",
+      occurredOn: new Date("2026-12-15T00:00:00.000Z"),
+      amount: "3200",
+      currency: "JPY",
+      categoryId: null,
+      description: "未分類の少額支出",
+    },
+  ];
+
+  for (const transaction of transactions) {
+    await prisma.transaction.upsert({
+      where: { id: transaction.id },
+      update: {
+        type: transaction.type,
+        occurredOn: transaction.occurredOn,
+        amount: transaction.amount,
+        categoryId: transaction.categoryId,
+        description: transaction.description,
+      },
+      create: {
+        ...transaction,
+        organizationId: organization.id,
+        createdById: owner?.id,
       },
     });
   }
