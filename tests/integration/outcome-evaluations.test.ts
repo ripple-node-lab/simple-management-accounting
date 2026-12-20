@@ -82,6 +82,26 @@ describe("outcome metrics and evaluations", () => {
     expect(other.unit).toBe("件");
   });
 
+  it("accepts zero as a measured value and rejects comma-formatted input", async () => {
+    await setup();
+    const outcomeId = await newOutcome("m2b");
+    const zero = await addOutcomeMetric(editorId, organizationId, outcomeId, {
+      name: "欠陥件数",
+      unit: "件",
+      period: "2026-04",
+      value: "0",
+    });
+    expect(zero.value.toString()).toBe("0");
+    await expect(
+      addOutcomeMetric(editorId, organizationId, outcomeId, {
+        name: "利用率",
+        unit: "%",
+        period: "2026-04",
+        value: "1,5",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_VALUE" });
+  });
+
   it("rejects invalid period format and empty name", async () => {
     await setup();
     const outcomeId = await newOutcome("m3");

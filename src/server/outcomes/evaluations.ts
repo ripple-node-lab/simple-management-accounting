@@ -3,7 +3,7 @@ import type { EvaluationAxis, EvaluationRating, EvaluatorKind } from "@prisma/cl
 import { recordAuditEvent } from "@/server/audit";
 import { prisma } from "@/server/db/prisma";
 import { requireOrganizationAccess } from "@/server/rbac";
-import { AccountingInputError, parseMoneyInput } from "@/server/accounting/validation";
+import { AccountingInputError } from "@/server/accounting/validation";
 
 function inputError(code: string, message: string): never {
   throw new AccountingInputError(code, message);
@@ -56,6 +56,20 @@ async function requireActiveOutcome(
   return outcome;
 }
 
+
+// 定量指標の値は金額ではないため、桁区切りコンマの除去やゼロ拒否を行わない専用の検証を使う。
+// （金額用パーサでは "1,5" が 15 に化け、実測値 0 が登録できなかった）
+function parseMetricValue(value: string): Prisma.Decimal {
+  const normalized = value
+    .trim()
+    .replace(/[０-９]/g, (character) => String(character.charCodeAt(0) - 0xff10))
+    .replace(/．/g, ".");
+  if (!/^-?\d+(\.\d{1,4})?$/.test(normalized)) {
+    inputError("INVALID_VALUE", "値は小数第4位までの数値で入力してください（桁区切りコンマは使えません）。");
+  }
+  return new Prisma.Decimal(normalized);
+}
+
 export async function addOutcomeMetric(
   userId: string,
   organizationId: string,
@@ -74,7 +88,7 @@ export async function addOutcomeMetric(
   if (!/^\d{4}-\d{2}$/.test(input.period.trim())) {
     inputError("INVALID_PERIOD", "対象月はYYYY-MM形式で入力してください。");
   }
-  const value = parseMoneyInput(input.value);
+  const value = parseMetricValue(input.value);
   const period = input.period.trim();
   return prisma.$transaction(async (tx) => {
     await requireActiveOutcome(tx, organizationId, outcomeId);
