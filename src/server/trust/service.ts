@@ -1,4 +1,3 @@
-import { Prisma } from "@prisma/client";
 import type { TrustCategory, TrustCertainty, EvaluatorKind } from "@prisma/client";
 import { recordAuditEvent } from "@/server/audit";
 import { prisma } from "@/server/db/prisma";
