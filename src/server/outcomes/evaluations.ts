@@ -56,7 +56,6 @@ async function requireActiveOutcome(
   return outcome;
 }
 
-
 // 定量指標の値は金額ではないため、桁区切りコンマの除去やゼロ拒否を行わない専用の検証を使う。
 // （金額用パーサでは "1,5" が 15 に化け、実測値 0 が登録できなかった）
 function parseMetricValue(value: string): Prisma.Decimal {
@@ -65,7 +64,10 @@ function parseMetricValue(value: string): Prisma.Decimal {
     .replace(/[０-９]/g, (character) => String(character.charCodeAt(0) - 0xff10))
     .replace(/．/g, ".");
   if (!/^-?\d+(\.\d{1,4})?$/.test(normalized)) {
-    inputError("INVALID_VALUE", "値は小数第4位までの数値で入力してください（桁区切りコンマは使えません）。");
+    inputError(
+      "INVALID_VALUE",
+      "値は小数第4位までの数値で入力してください（桁区切りコンマは使えません）。",
+    );
   }
   return new Prisma.Decimal(normalized);
 }
@@ -177,6 +179,7 @@ export async function addOutcomeEvaluation(
     rationale: string;
     evaluatedOn: string;
     evaluatorKind: string;
+    evaluatorName?: string;
   },
 ) {
   await requireOrganizationAccess(userId, organizationId, "EDITOR");
@@ -197,6 +200,14 @@ export async function addOutcomeEvaluation(
     inputError("INVALID_RATIONALE", "根拠は500文字以内にしてください。");
   }
   const evaluatedOn = normalizeDate(input.evaluatedOn, "評価日");
+  // 第三者評価では実際の評価者を記録する（入力担当者と評価者は別）（自己評価では記録者自身なので不要）
+  const evaluatorName = input.evaluatorName?.trim() || null;
+  if (input.evaluatorKind === "THIRD_PARTY" && !evaluatorName) {
+    inputError("INVALID_EVALUATOR_NAME", "第三者評価の場合は評価者の名前を入力してください。");
+  }
+  if (evaluatorName && evaluatorName.length > 100) {
+    inputError("INVALID_EVALUATOR_NAME", "評価者の名前は100文字以内にしてください。");
+  }
   return prisma.$transaction(async (tx) => {
     await requireActiveOutcome(tx, organizationId, outcomeId);
     const evaluation = await tx.outcomeEvaluation.create({
@@ -208,6 +219,7 @@ export async function addOutcomeEvaluation(
         evaluatedOn,
         evaluatorId: userId,
         evaluatorKind: input.evaluatorKind as EvaluatorKind,
+        evaluatorName: input.evaluatorKind === "THIRD_PARTY" ? evaluatorName : null,
       },
     });
     await recordAuditEvent(
@@ -223,6 +235,7 @@ export async function addOutcomeEvaluation(
             axis: evaluation.axis,
             rating: evaluation.rating,
             evaluatorKind: evaluation.evaluatorKind,
+            evaluatorName: evaluation.evaluatorName,
             evaluatedOn: evaluation.evaluatedOn.toISOString().slice(0, 10),
           },
         },
@@ -266,6 +279,7 @@ export async function removeOutcomeEvaluation(
             rationale: evaluation.rationale,
             evaluatedOn: evaluation.evaluatedOn.toISOString().slice(0, 10),
             evaluatorKind: evaluation.evaluatorKind,
+            evaluatorName: evaluation.evaluatorName,
           },
         },
       },

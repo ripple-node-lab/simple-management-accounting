@@ -78,6 +78,7 @@ export async function addOutcomeEvaluationAction(formData: FormData): Promise<vo
       rationale: rawValue(formData, "rationale"),
       evaluatedOn: rawValue(formData, "evaluatedOn"),
       evaluatorKind: rawValue(formData, "evaluatorKind"),
+      evaluatorName: rawValue(formData, "evaluatorName"),
     });
   } catch (error) {
     handleError(error, path);

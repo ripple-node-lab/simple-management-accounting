@@ -45,6 +45,7 @@ test.describe("outcome metrics and evaluations", () => {
     await page.locator('select[name="axis"]').selectOption("REUSABILITY");
     await page.locator('select[name="rating"]').selectOption("HIGH");
     await page.locator('select[name="evaluatorKind"]').selectOption("THIRD_PARTY");
+    await page.locator('input[name="evaluatorName"]').fill("営業部 山田");
     await expect(async () => {
       await page.locator('input[name="evaluatedOn"]').fill("2026-06-15");
       expect(await page.locator('input[name="evaluatedOn"]').inputValue()).toBe("2026-06-15");
@@ -55,6 +56,7 @@ test.describe("outcome metrics and evaluations", () => {
     await expect(page.getByText("再利用可能性: 高")).toBeVisible();
     await expect(page.locator("ul").getByText("第三者評価")).toBeVisible();
     await expect(page.getByText("2026Q2")).toBeVisible();
+    await expect(page.getByText(/評価者: 営業部 山田/)).toBeVisible();
   });
 
   test("duplicate metric for same name+unit+period is rejected", async ({ page }) => {

@@ -628,7 +628,10 @@ export default async function OutcomeDetailPage({
                         <p className="mt-1 text-sm">{evaluation.rationale}</p>
                         <span className="text-xs text-slate-500">
                           {evaluation.evaluatedOn.toISOString().slice(0, 10)}
-                          {evaluation.evaluator?.email ? ` / ${evaluation.evaluator.email}` : ""}
+                          {evaluation.evaluatorName ? ` / 評価者: ${evaluation.evaluatorName}` : ""}
+                          {evaluation.evaluator?.email
+                            ? ` / 記録: ${evaluation.evaluator.email}`
+                            : ""}
                         </span>
                       </div>
                       {canEdit ? (
@@ -699,6 +702,15 @@ export default async function OutcomeDetailPage({
                   type="date"
                   required
                   name="evaluatedOn"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </label>
+              <label className="text-sm font-medium sm:col-span-2">
+                評価者の名前（第三者評価の場合は必須）
+                <input
+                  name="evaluatorName"
+                  maxLength={100}
+                  placeholder="例: 営業部 山田"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
                 />
               </label>

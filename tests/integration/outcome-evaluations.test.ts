@@ -145,8 +145,10 @@ describe("outcome metrics and evaluations", () => {
       rationale: "2部門で再利用された",
       evaluatedOn: "2026-06-15",
       evaluatorKind: "THIRD_PARTY",
+      evaluatorName: "営業部 山田",
     });
     expect(evaluation.evaluatorKind).toBe("THIRD_PARTY");
+    expect(evaluation.evaluatorName).toBe("営業部 山田");
     const audits = await prisma.auditEvent.findMany({
       where: { entityType: "outcome_evaluation", entityId: evaluation.id },
     });
@@ -174,6 +176,29 @@ describe("outcome metrics and evaluations", () => {
         evaluatorKind: "SELF",
       }),
     ).rejects.toMatchObject({ code: "INVALID_AXIS" });
+  });
+
+  it("third-party evaluation requires evaluator name", async () => {
+    await setup();
+    const outcomeId = await newOutcome("m5b");
+    await expect(
+      addOutcomeEvaluation(editorId, organizationId, outcomeId, {
+        axis: "REUSABILITY",
+        rating: "HIGH",
+        rationale: "x",
+        evaluatedOn: "2026-06-15",
+        evaluatorKind: "THIRD_PARTY",
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_EVALUATOR_NAME" });
+    // 自己評価では名前不要
+    const selfEval = await addOutcomeEvaluation(editorId, organizationId, outcomeId, {
+      axis: "REUSABILITY",
+      rating: "LOW",
+      rationale: "x",
+      evaluatedOn: "2026-06-15",
+      evaluatorKind: "SELF",
+    });
+    expect(selfEval.evaluatorName).toBeNull();
   });
 
   it("cannot add metric or evaluation to inactivated outcome", async () => {
@@ -262,7 +287,9 @@ describe("outcome metrics and evaluations", () => {
     ).rejects.toMatchObject({ code: "INACTIVE_OUTCOME" });
     // 記録は残っている
     expect(await prisma.outcomeMetric.findUnique({ where: { id: metric.id } })).not.toBeNull();
-    expect(await prisma.outcomeEvaluation.findUnique({ where: { id: evaluation.id } })).not.toBeNull();
+    expect(
+      await prisma.outcomeEvaluation.findUnique({ where: { id: evaluation.id } }),
+    ).not.toBeNull();
   });
 
   it("evaluation date is validated", async () => {

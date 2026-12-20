@@ -497,6 +497,7 @@ model OutcomeEvaluation {
   evaluatedOn    DateTime        @db.Date
   evaluatorId    String?
   evaluatorKind  EvaluatorKind
+  evaluatorName  String?
   createdAt      DateTime        @default(now())
   outcome        Outcome         @relation(fields: [outcomeId], references: [id], onDelete: Cascade)
   evaluator      User?           @relation(fields: [evaluatorId], references: [id], onDelete: SetNull)
