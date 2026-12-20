@@ -65,7 +65,6 @@ export async function removeTrustEventAction(formData: FormData): Promise<void> 
   withMessage(path, "success", "信用イベントを削除しました。");
 }
 
-
 export async function addTrustDisputeAction(formData: FormData): Promise<void> {
   const organizationId = rawValue(formData, "organizationId");
   const path = trustPath(organizationId);

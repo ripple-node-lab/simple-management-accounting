@@ -181,7 +181,6 @@ export async function listTrustEvents(userId: string, organizationId: string) {
   });
 }
 
-
 // ---- 異議申し立て（PR-19） ----
 
 export type TrustDisputeStatusLabel = "申し立て中" | "解決済み" | "取り下げ";
