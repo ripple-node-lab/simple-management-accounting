@@ -413,6 +413,7 @@ export default async function DashboardPage({
               <div key={unit.title}>
                 <h3 className="text-sm font-semibold text-slate-700">{unit.title}</h3>
                 {unit.rows.length ? (
+                  <div className="overflow-x-auto">
                   <table className="mt-2 min-w-full divide-y divide-slate-200 text-sm">
                     <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-500">
                       <tr>
@@ -454,6 +455,7 @@ export default async function DashboardPage({
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 ) : (
                   <p className="mt-2 text-sm text-slate-500">対象月の明細がありません。</p>
                 )}
