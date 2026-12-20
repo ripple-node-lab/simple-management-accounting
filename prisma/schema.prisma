@@ -51,6 +51,7 @@ model User {
   memberships   Membership[]
   auditEvents   AuditEvent[]
   scenarios     Scenario[]
+  outcomes      Outcome[]
   transactions  Transaction[]
   importBatches ImportBatch[]
 }
@@ -109,6 +110,7 @@ model Organization {
   budgets              Budget[]
   allocations          TransactionAllocation[]
   scenarios            Scenario[]
+  outcomes             Outcome[]
 }
 
 model Membership {
@@ -203,6 +205,7 @@ model Department {
   transactions   Transaction[]
   budgetLines    BudgetLine[]
   allocations    TransactionAllocation[]
+  outcomes       Outcome[]
 
   @@unique([organizationId, name])
   @@index([organizationId, isActive, sortOrder])
@@ -223,6 +226,7 @@ model Project {
   transactions   Transaction[]
   budgetLines    BudgetLine[]
   allocations    TransactionAllocation[]
+  outcomes       Outcome[]
 
   @@unique([organizationId, name])
   @@index([organizationId, isActive, sortOrder])
@@ -352,4 +356,49 @@ model Scenario {
 
   @@unique([organizationId, name])
   @@index([organizationId, createdAt])
+}
+
+
+enum OutcomeKind {
+  TECHNOLOGY
+  IP
+  SOFTWARE
+  KNOWLEDGE
+  CAPABILITY
+  PRODUCTIVITY
+  FUTURE_OPPORTUNITY
+  ORG_CONTRIBUTION
+}
+
+enum OutcomeStatus {
+  PROPOSED
+  IN_PROGRESS
+  DELIVERED
+  OBSERVING
+  VERIFIED
+  REALIZED
+}
+
+model Outcome {
+  id                   String         @id @default(cuid())
+  organizationId       String
+  title                String
+  description          String?
+  kind                 OutcomeKind
+  status               OutcomeStatus  @default(PROPOSED)
+  originDepartmentId   String?
+  originProjectId      String?
+  startedOn            DateTime?      @db.Date
+  completedOn          DateTime?      @db.Date
+  isActive             Boolean        @default(true)
+  createdById          String?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  organization         Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  originDepartment     Department?    @relation(fields: [originDepartmentId], references: [id], onDelete: SetNull)
+  originProject        Project?       @relation(fields: [originProjectId], references: [id], onDelete: SetNull)
+  createdBy            User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@index([organizationId, kind])
 }
