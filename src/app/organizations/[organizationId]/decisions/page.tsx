@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireOrganizationSession } from "@/server/auth/organization";
 import { prisma } from "@/server/db/prisma";
 import { addDecisionRecordAction } from "@/server/decisions/actions";
+import { outcomeKindLabels } from "@/server/outcomes/validation";
 import { listDecisionRecords } from "@/server/decisions/service";
 import { hasMinimumRole } from "@/server/rbac/roles";
 
@@ -25,8 +26,7 @@ export default async function DecisionsPage({
     prisma.outcome.findMany({
       where: { organizationId, isActive: true },
       orderBy: { createdAt: "desc" },
-      select: { id: true, title: true },
-      take: 100,
+      select: { id: true, title: true, kind: true, createdAt: true },
     }),
   ]);
   const canEdit = hasMinimumRole(membership.role, "EDITOR");
@@ -35,7 +35,7 @@ export default async function DecisionsPage({
     <main className="min-h-screen bg-slate-50 px-6 py-8 text-slate-950">
       <div className="mx-auto max-w-3xl">
         <Link
-          href={`/organizations/${organizationId}`}
+          href={`/organizations/${organizationId}/dashboard`}
           className="text-sm text-slate-500 hover:underline"
         >
           ← ダッシュボード
@@ -163,7 +163,8 @@ export default async function DecisionsPage({
                   <option value="">指定なし</option>
                   {outcomes.map((outcome) => (
                     <option key={outcome.id} value={outcome.id}>
-                      {outcome.title}
+                      {outcome.title}（{outcomeKindLabels[outcome.kind]}・
+                      {outcome.createdAt.toISOString().slice(0, 10)}）
                     </option>
                   ))}
                 </select>
