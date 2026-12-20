@@ -48,8 +48,8 @@ function formatSignedCurrency(value: Prisma.Decimal, symbol = "¥"): string {
   return `${value.isNegative() ? "-" : "+"}${symbol}${formatMoney(value.abs())}`;
 }
 
-function amountOrMissing(month: MonthlyAggregate, value: Prisma.Decimal): string {
-  return month.transactionCount === 0 ? "データなし" : formatCurrency(value);
+function amountOrMissing(month: MonthlyAggregate, value: Prisma.Decimal, symbol = "¥"): string {
+  return month.transactionCount === 0 ? "データなし" : formatCurrency(value, symbol);
 }
 
 function growthRate(current: Prisma.Decimal, comparison: Prisma.Decimal): string {
@@ -266,19 +266,19 @@ export default async function DashboardPage({
           <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
             <h2 className="text-sm font-medium text-slate-500">収入</h2>
             <p className="mt-2 text-2xl font-bold text-emerald-700">
-              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.income)}
+              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.income, symbol)}
             </p>
           </div>
           <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
             <h2 className="text-sm font-medium text-slate-500">支出</h2>
             <p className="mt-2 text-2xl font-bold text-red-700">
-              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.expense)}
+              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.expense, symbol)}
             </p>
           </div>
           <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
             <h2 className="text-sm font-medium text-slate-500">収支差額</h2>
             <p className="mt-2 text-2xl font-bold">
-              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.balance)}
+              {amountOrMissing(aggregation.currentMonth, aggregation.currentMonth.balance, symbol)}
             </p>
             <p className="mt-1 text-xs text-slate-500">{organization.defaultCurrency}</p>
           </div>
@@ -318,7 +318,7 @@ export default async function DashboardPage({
                   <tr key={row.label}>
                     <td className="px-4 py-3 font-medium">{row.label}</td>
                     <td className="px-4 py-3 text-right">
-                      {amountOrMissing(aggregation.currentMonth, row.current)}
+                      {amountOrMissing(aggregation.currentMonth, row.current, symbol)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {aggregation.currentMonth.transactionCount === 0 ||
@@ -637,13 +637,13 @@ export default async function DashboardPage({
                       </Link>
                     </td>
                     <td className="px-4 py-3 text-right text-emerald-700">
-                      {amountOrMissing(month, month.income)}
+                      {amountOrMissing(month, month.income, symbol)}
                     </td>
                     <td className="px-4 py-3 text-right text-red-700">
-                      {amountOrMissing(month, month.expense)}
+                      {amountOrMissing(month, month.expense, symbol)}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {amountOrMissing(month, month.balance)}
+                      {amountOrMissing(month, month.balance, symbol)}
                     </td>
                     <td className="min-w-48 px-4 py-3">
                       {month.transactionCount === 0 ? (
