@@ -35,10 +35,13 @@ npm run format:check
 npm run typecheck
 npm run test
 npm run build
+npx playwright install chromium
 npm run test:e2e
+npm audit --audit-level=high
+docker compose config --quiet
 ```
 
-`npm run validate` で lint、format、typecheck、unit test、build を一括実行できます。
+`npm run validate` で lint、format、typecheck、unit test、build を一括実行できます。Playwright のブラウザは初回のみインストールが必要です。
 
 ## 設計上の基本ルール
 
