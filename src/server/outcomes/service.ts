@@ -258,6 +258,13 @@ export async function getOutcome(userId: string, organizationId: string, outcome
           project: { select: { name: true } },
         },
       },
+      metrics: {
+        orderBy: [{ name: "asc" }, { period: "asc" }],
+      },
+      evaluations: {
+        orderBy: { evaluatedOn: "desc" },
+        include: { evaluator: { select: { email: true } } },
+      },
     },
   });
   if (!outcome) {
