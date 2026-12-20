@@ -3,7 +3,7 @@ import type { ValuationMethod, ValuationUncertainty } from "@prisma/client";
 import { recordAuditEvent } from "@/server/audit";
 import { prisma } from "@/server/db/prisma";
 import { requireOrganizationAccess } from "@/server/rbac";
-import { AccountingInputError, parseMoneyInput } from "@/server/accounting/validation";
+import { AccountingInputError, normalizeDecimalInput } from "@/server/accounting/validation";
 
 function inputError(code: string, message: string): never {
   throw new AccountingInputError(code, message);
@@ -69,9 +69,17 @@ export async function addOutcomeValuation(
   if (assumptions.length > 500) {
     inputError("INVALID_ASSUMPTIONS", "前提は500文字以内にしてください。");
   }
-  const amount = parseMoneyInput(input.amount);
+  // 換算結果は0になりうる（取引の金額パーサは0を拒否するため専用に検証する）
+  const normalizedAmount = normalizeDecimalInput(input.amount);
+  if (!/^-?\d+(\.\d{1,4})?$/.test(normalizedAmount)) {
+    inputError("INVALID_AMOUNT", "換算額は小数第4位までの数値で入力してください。");
+  }
+  const amount = new Prisma.Decimal(normalizedAmount);
   if (amount.isNegative()) {
     inputError("INVALID_AMOUNT", "換算額は0以上で入力してください。");
+  }
+  if (amount.gt(new Prisma.Decimal("999999999999999.9999"))) {
+    inputError("AMOUNT_TOO_LARGE", "換算額が大きすぎます。");
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.valuedOn.trim())) {
     inputError("INVALID_DATE", "換算日はYYYY-MM-DD形式で入力してください。");
@@ -128,9 +136,13 @@ export async function removeOutcomeValuation(
   return prisma.$transaction(async (tx) => {
     const valuation = await tx.outcomeValuation.findFirst({
       where: { id: valuationId, outcome: { organizationId } },
+      include: { outcome: { select: { isActive: true } } },
     });
     if (!valuation) {
       inputError("NOT_FOUND", "参考換算が見つかりません。");
+    }
+    if (!valuation.outcome.isActive) {
+      inputError("INACTIVE_OUTCOME", "無効化された成果の記録は削除できません。");
     }
     await tx.outcomeValuation.delete({ where: { id: valuation.id } });
     await recordAuditEvent(
@@ -145,6 +157,9 @@ export async function removeOutcomeValuation(
             outcomeId: valuation.outcomeId,
             method: valuation.method,
             amount: valuation.amount.toString(),
+            currency: valuation.currency,
+            uncertainty: valuation.uncertainty,
+            valuedOn: valuation.valuedOn.toISOString().slice(0, 10),
             assumptions: valuation.assumptions,
           },
         },

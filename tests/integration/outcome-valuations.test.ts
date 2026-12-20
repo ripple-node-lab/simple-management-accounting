@@ -155,7 +155,57 @@ describe("outcome valuations", () => {
       },
     });
     expect(audits).toHaveLength(1);
-    expect((audits[0].metadata as { before: { amount: string } }).before.amount).toBe("123456.78");
+    const before = (
+      audits[0].metadata as {
+        before: {
+          amount: string;
+          currency: string;
+          uncertainty: string;
+          valuedOn: string;
+          assumptions: string;
+        };
+      }
+    ).before;
+    expect(before.amount).toBe("123456.78");
+    expect(before.currency).toBe("JPY");
+    expect(before.uncertainty).toBe("MEDIUM");
+    expect(before.valuedOn).toBe("2026-06-30");
+    expect(before.assumptions).toBe("再構築コスト");
+  });
+
+  it("accepts zero amount valuation (result of conversion can be zero)", async () => {
+    await setup();
+    const outcomeId = await newOutcome("v7");
+    const valuation = await addOutcomeValuation(editorId, organizationId, outcomeId, {
+      method: "COST_SAVING",
+      amount: "0",
+      assumptions: "換算の結果ゼロと算出",
+      uncertainty: "HIGH",
+      valuedOn: "2026-06-30",
+    });
+    expect(valuation.amount.toString()).toBe("0");
+  });
+
+  it("cannot remove valuation from inactivated outcome", async () => {
+    await setup();
+    const target = await createOutcome(editorId, organizationId, {
+      title: "削除不可対象",
+      kind: "TECHNOLOGY",
+    });
+    const valuation = await addOutcomeValuation(editorId, organizationId, target.id, {
+      method: "OTHER",
+      amount: "100",
+      assumptions: "前提あり",
+      uncertainty: "MEDIUM",
+      valuedOn: "2026-06-30",
+    });
+    await inactivateOutcome(editorId, organizationId, target.id);
+    await expect(
+      removeOutcomeValuation(editorId, organizationId, valuation.id),
+    ).rejects.toMatchObject({ code: "INACTIVE_OUTCOME" });
+    expect(
+      await prisma.outcomeValuation.findUnique({ where: { id: valuation.id } }),
+    ).not.toBeNull();
   });
 
   it("valuation never appears in transaction or budget aggregation tables", async () => {
