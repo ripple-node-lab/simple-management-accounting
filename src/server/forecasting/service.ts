@@ -55,6 +55,13 @@ export async function createScenario(userId: string, organizationId: string, inp
   await requireOrganizationAccess(userId, organizationId, "EDITOR");
   const normalized = normalizeScenarioInput(input);
   return prisma.$transaction(async (tx) => {
+    const existing = await tx.scenario.findFirst({
+      where: { organizationId, name: normalized.name },
+      select: { id: true },
+    });
+    if (existing) {
+      inputError("DUPLICATE_NAME", "同じ名前のシナリオがすでにあります。");
+    }
     const scenario = await tx.scenario.create({
       data: {
         organizationId,

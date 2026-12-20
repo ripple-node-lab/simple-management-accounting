@@ -51,6 +51,20 @@ describe("scenario forecasting", () => {
     expect(events).toHaveLength(1);
   });
 
+  it("rejects duplicate scenario names in the same organization", async () => {
+    await setup();
+    await createScenario(adminId, organizationId, {
+      name: "重複テスト",
+      method: "MONTHLY_AVERAGE",
+    });
+    await expect(
+      createScenario(adminId, organizationId, {
+        name: "重複テスト",
+        method: "SAME_MONTH_LAST_YEAR",
+      }),
+    ).rejects.toMatchObject({ code: "DUPLICATE_NAME" });
+  });
+
   it("rejects invalid inputs", async () => {
     await setup();
     await expect(
