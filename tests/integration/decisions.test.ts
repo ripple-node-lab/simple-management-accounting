@@ -100,4 +100,18 @@ describe("decision records", () => {
     expect(records.length).toBeGreaterThan(0);
     expect(records[0].decidedBy?.email).toContain("dec-editor");
   });
+  it("normalizes CRLF newlines so browser maxLength input is not rejected", async () => {
+    await setup();
+    // 改行込み1000文字（LF換算）が CRLF 送信でも登録できる
+    const body = "あ".repeat(990) + "\r\n" + "い".repeat(9);
+    expect(body.length).toBeGreaterThan(1000); // CRLFのままなら1000超
+    const record = await addDecisionRecord(editorId, organizationId, {
+      title: "改行テスト",
+      decision: body,
+      rationale: "複数行の根拠",
+      decidedOn: "2026-06-30",
+    });
+    expect(record.decision.length).toBeLessThanOrEqual(1000);
+    expect(record.decision).not.toContain("\r");
+  });
 });

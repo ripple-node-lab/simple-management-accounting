@@ -22,15 +22,18 @@ export async function addDecisionRecord(
   },
 ) {
   await requireOrganizationAccess(userId, organizationId, "EDITOR");
-  const title = input.title.trim();
+  // ブラウザのmaxLengthは改行を1文字として数えるが送信時はCRLF2文字になるため、
+  // 画面の上限内で入力された内容が拒否されないようLFに正規化してから検証・保存する
+  const normalizeNewlines = (value: string) => value.replace(/\r\n/g, "\n");
+  const title = normalizeNewlines(input.title).trim();
   if (!title || title.length > 100) {
     inputError("INVALID_TITLE", "タイトルを100文字以内で入力してください。");
   }
-  const decision = input.decision.trim();
+  const decision = normalizeNewlines(input.decision).trim();
   if (!decision || decision.length > 1000) {
     inputError("INVALID_DECISION", "判断の内容を1000文字以内で入力してください。");
   }
-  const rationale = input.rationale.trim();
+  const rationale = normalizeNewlines(input.rationale).trim();
   if (!rationale || rationale.length > 1000) {
     inputError("INVALID_RATIONALE", "根拠を1000文字以内で入力してください。");
   }
@@ -41,9 +44,8 @@ export async function addDecisionRecord(
   if (Number.isNaN(decidedOn.getTime())) {
     inputError("INVALID_DATE", "判断日が不正です。");
   }
-  const referenceNote = input.referenceNote?.trim()
-    ? input.referenceNote.trim().slice(0, 500)
-    : null;
+  const referenceNoteRaw = input.referenceNote ? normalizeNewlines(input.referenceNote).trim() : "";
+  const referenceNote = referenceNoteRaw ? referenceNoteRaw.slice(0, 500) : null;
   return prisma.$transaction(async (tx) => {
     const outcomeId = input.outcomeId?.trim() || null;
     if (outcomeId) {

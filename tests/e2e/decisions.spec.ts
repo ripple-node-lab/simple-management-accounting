@@ -19,13 +19,13 @@ test.describe("decision records", () => {
       await page.locator('input[name="decidedOn"]').fill("2026-06-30");
       expect(await page.locator('input[name="decidedOn"]').inputValue()).toBe("2026-06-30");
     }).toPass();
-    await page.locator('textarea[name="decision"]').fill("テスト用の判断内容");
-    await page.locator('textarea[name="rationale"]').fill("テスト用の根拠");
+    await page.locator('textarea[name="decision"]').fill(`テスト用の判断内容-${runId}`);
+    await page.locator('textarea[name="rationale"]').fill(`テスト用の根拠-${runId}`);
     await page.getByLabel("参照した情報（任意）").fill("予実比較と成果台帳");
     await page.getByRole("button", { name: "記録する" }).click();
     await expect(page.getByText("判断を記録しました。")).toBeVisible();
     await expect(page.getByText(`E2E判断-${runId}`)).toBeVisible();
-    await expect(page.getByText("テスト用の根拠")).toBeVisible();
+    await expect(page.getByText(`根拠: テスト用の根拠-${runId}`)).toBeVisible();
   });
 
   test("viewer sees records but cannot record", async ({ page }) => {
