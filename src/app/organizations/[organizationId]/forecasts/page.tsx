@@ -113,7 +113,8 @@ export default async function ForecastsPage({
           {scenarios.length === 0 ? (
             <p className="px-5 py-8 text-sm text-slate-500">シナリオはまだありません。</p>
           ) : (
-            <table className="min-w-full text-sm">
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
               <thead className="bg-slate-50 text-left text-slate-600">
                 <tr>
                   <th className="px-4 py-3">シナリオ名</th>
@@ -146,7 +147,8 @@ export default async function ForecastsPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           )}
         </section>
       </div>
