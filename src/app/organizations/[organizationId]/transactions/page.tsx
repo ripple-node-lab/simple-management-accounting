@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Prisma, TransactionType } from "@prisma/client";
 import { createTransactionAction } from "@/server/accounting/actions";
+import { buildTransactionWhere } from "@/server/accounting/filters";
 import { formatDateValue, formatMoney } from "@/server/accounting/validation";
 import { requireOrganizationSession } from "@/server/auth/organization";
 import { prisma } from "@/server/db/prisma";
@@ -42,23 +43,33 @@ export default async function TransactionsPage({
   const q = firstParam(query.q).trim();
   const typeFilter = firstParam(query.type);
   const categoryFilter = firstParam(query.categoryId);
-  const where: Prisma.TransactionWhereInput = { organizationId };
-  if (q) {
-    where.description = { contains: q, mode: "insensitive" };
+  const fromFilter = firstParam(query.from);
+  const toFilter = firstParam(query.to);
+  const where = buildTransactionWhere(organizationId, {
+    q,
+    type: typeFilter,
+    categoryId: categoryFilter,
+    from: fromFilter,
+    to: toFilter,
+  });
+  const exportQuery = new URLSearchParams();
+  for (const [key, value] of [
+    ["q", q],
+    ["type", typeFilter],
+    ["categoryId", categoryFilter],
+    ["from", fromFilter],
+    ["to", toFilter],
+  ]) {
+    if (value) {
+      exportQuery.set(key, value);
+    }
   }
-  if (typeFilter === "INCOME" || typeFilter === "EXPENSE") {
-    where.type = typeFilter;
-  }
-  if (categoryFilter === "uncategorized") {
-    where.categoryId = null;
-  } else if (categoryFilter) {
-    where.categoryId = categoryFilter;
-  }
+  const exportHref = `/organizations/${organizationId}/transactions/export${exportQuery.size ? `?${exportQuery.toString()}` : ""}`;
 
   const transactions = await prisma.transaction.findMany({
     where,
     include: { category: true },
-    orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }, { id: "asc" }],
   });
   let incomeTotal = new Prisma.Decimal(0);
   let expenseTotal = new Prisma.Decimal(0);
@@ -87,6 +98,12 @@ export default async function TransactionsPage({
             </p>
           </div>
           <div className="flex gap-2">
+            <Link
+              href={`/organizations/${organizationId}/dashboard`}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+            >
+              ダッシュボード
+            </Link>
             <Link
               href={`/organizations/${organizationId}/imports`}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
@@ -208,12 +225,31 @@ export default async function TransactionsPage({
 
         <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">明細一覧</h2>
+            <div>
+              <h2 className="text-lg font-semibold">明細一覧</h2>
+              <Link href={exportHref} className="text-sm font-medium text-blue-700 hover:underline">
+                表示条件でCSVエクスポート
+              </Link>
+            </div>
             <form className="flex flex-wrap gap-2" method="get">
               <input
                 name="q"
                 defaultValue={q}
                 placeholder="摘要を検索"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="date"
+                name="from"
+                defaultValue={fromFilter}
+                aria-label="開始日"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="date"
+                name="to"
+                defaultValue={toFilter}
+                aria-label="終了日"
                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
               <select
