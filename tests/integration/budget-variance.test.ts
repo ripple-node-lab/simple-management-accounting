@@ -55,14 +55,14 @@ describe("budget variance integration", () => {
       type: "INCOME",
       amount: "1200000",
       categoryId: incomeCategoryId,
-      memo: "売上入金",
+      description: "売上入金",
     });
     await createTransaction(adminId, organizationId, {
       occurredOn: "2026-04-15",
       type: "EXPENSE",
       amount: "40000",
       categoryId: expenseCategoryId,
-      memo: "出張交通費",
+      description: "出張交通費",
     });
 
     const report = await getBudgetVariance(adminId, organizationId, 2026, 4);
@@ -131,7 +131,7 @@ describe("budget variance integration", () => {
       occurredOn: "2026-06-05",
       type: "EXPENSE",
       amount: "3000",
-      memo: "未分類の支出",
+      description: "未分類の支出",
     });
     const report = await getBudgetVariance(adminId, organizationId, 2026, 6);
     const uncategorized = report.rows.find((row) => row.categoryId === null);
