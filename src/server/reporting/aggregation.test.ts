@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import {
   addMonthsUtc,
+  aggregateByManagementUnit,
   aggregateDashboard,
   monthKeyUtc,
   monthStartUtc,
@@ -116,5 +117,83 @@ describe("aggregateDashboard", () => {
 
     expect(result.allMonths.reduce((sum, month) => sum + month.transactionCount, 0)).toBe(1);
     expect(result.previousYearMonth.transactionCount).toBe(0);
+  });
+});
+
+describe("aggregateByManagementUnit", () => {
+  const base = {
+    occurredOn: new Date("2026-12-10T00:00:00.000Z"),
+    categoryId: null,
+  };
+
+  it("groups income and expense by department with unassigned last", () => {
+    const rows = aggregateByManagementUnit(
+      [
+        {
+          ...base,
+          type: "EXPENSE",
+          amount: "1000",
+          departmentId: "d1",
+          department: { name: "営業部" },
+        },
+        {
+          ...base,
+          type: "EXPENSE",
+          amount: "500",
+          departmentId: "d1",
+          department: { name: "営業部" },
+        },
+        {
+          ...base,
+          type: "INCOME",
+          amount: "3000",
+          departmentId: "d1",
+          department: { name: "営業部" },
+        },
+        { ...base, type: "EXPENSE", amount: "200", departmentId: null, department: null },
+      ],
+      "department",
+    );
+
+    expect(rows).toHaveLength(2);
+    const sales = rows.find((row) => row.unitId === "d1");
+    expect(sales?.income.toString()).toBe("3000");
+    expect(sales?.expense.toString()).toBe("1500");
+    expect(sales?.balance.toString()).toBe("1500");
+    expect(sales?.transactionCount).toBe(3);
+
+    const unassigned = rows[rows.length - 1];
+    expect(unassigned.unitId).toBeNull();
+    expect(unassigned.key).toBe("unassigned");
+    expect(unassigned.expense.toString()).toBe("200");
+  });
+
+  it("groups by project and sorts by total volume descending", () => {
+    const rows = aggregateByManagementUnit(
+      [
+        { ...base, type: "EXPENSE", amount: "100", projectId: "p-small", project: { name: "小" } },
+        { ...base, type: "EXPENSE", amount: "900", projectId: "p-large", project: { name: "大" } },
+      ],
+      "project",
+    );
+
+    expect(rows[0]?.unitId).toBe("p-large");
+    expect(rows[1]?.unitId).toBe("p-small");
+  });
+
+  it("uses exact decimal arithmetic for fractional amounts", () => {
+    const rows = aggregateByManagementUnit(
+      [
+        { ...base, type: "EXPENSE", amount: "0.1", departmentId: "d1", department: { name: "部" } },
+        { ...base, type: "EXPENSE", amount: "0.2", departmentId: "d1", department: { name: "部" } },
+      ],
+      "department",
+    );
+
+    expect(rows[0]?.expense.toString()).toBe("0.3");
+  });
+
+  it("returns an empty array for no transactions", () => {
+    expect(aggregateByManagementUnit([], "project")).toEqual([]);
   });
 });

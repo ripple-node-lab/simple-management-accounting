@@ -39,16 +39,28 @@ export default async function TransactionsPage({
     where: { organizationId },
     orderBy: [{ type: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
   });
+  const departments = await prisma.department.findMany({
+    where: { organizationId },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
+  const projects = await prisma.project.findMany({
+    where: { organizationId },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
 
   const q = firstParam(query.q).trim();
   const typeFilter = firstParam(query.type);
   const categoryFilter = firstParam(query.categoryId);
+  const departmentFilter = firstParam(query.departmentId);
+  const projectFilter = firstParam(query.projectId);
   const fromFilter = firstParam(query.from);
   const toFilter = firstParam(query.to);
   const where = buildTransactionWhere(organizationId, {
     q,
     type: typeFilter,
     categoryId: categoryFilter,
+    departmentId: departmentFilter,
+    projectId: projectFilter,
     from: fromFilter,
     to: toFilter,
   });
@@ -57,6 +69,8 @@ export default async function TransactionsPage({
     ["q", q],
     ["type", typeFilter],
     ["categoryId", categoryFilter],
+    ["departmentId", departmentFilter],
+    ["projectId", projectFilter],
     ["from", fromFilter],
     ["to", toFilter],
   ]) {
@@ -68,7 +82,7 @@ export default async function TransactionsPage({
 
   const transactions = await prisma.transaction.findMany({
     where,
-    include: { category: true },
+    include: { category: true, department: true, project: true },
     orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }, { id: "asc" }],
   });
   let incomeTotal = new Prisma.Decimal(0);
@@ -115,6 +129,12 @@ export default async function TransactionsPage({
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
             >
               分類管理
+            </Link>
+            <Link
+              href={`/organizations/${organizationId}/departments`}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+            >
+              部門・プロジェクト
             </Link>
           </div>
         </header>
@@ -205,6 +225,38 @@ export default async function TransactionsPage({
                   ))}
                 </select>
               </label>
+              <label className="text-sm font-medium">
+                部門（任意）
+                <select
+                  name="departmentId"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  <option value="">なし</option>
+                  {departments
+                    .filter((department) => department.isActive)
+                    .map((department) => (
+                      <option key={department.id} value={department.id}>
+                        {department.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                プロジェクト（任意）
+                <select
+                  name="projectId"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  <option value="">なし</option>
+                  {projects
+                    .filter((project) => project.isActive)
+                    .map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
               <label className="text-sm font-medium lg:col-span-2">
                 摘要
                 <input
@@ -275,6 +327,36 @@ export default async function TransactionsPage({
                   </option>
                 ))}
               </select>
+              <select
+                name="departmentId"
+                defaultValue={departmentFilter}
+                aria-label="部門で絞り込み"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="">全部門</option>
+                <option value="unassigned">部門なし</option>
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                    {department.isActive ? "" : "（無効）"}
+                  </option>
+                ))}
+              </select>
+              <select
+                name="projectId"
+                defaultValue={projectFilter}
+                aria-label="プロジェクトで絞り込み"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="">全プロジェクト</option>
+                <option value="unassigned">プロジェクトなし</option>
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                    {project.isActive ? "" : "（無効）"}
+                  </option>
+                ))}
+              </select>
               <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">
                 絞り込む
               </button>
@@ -288,6 +370,8 @@ export default async function TransactionsPage({
                   <th className="px-3 py-2 font-medium">日付</th>
                   <th className="px-3 py-2 font-medium">区分</th>
                   <th className="px-3 py-2 font-medium">分類</th>
+                  <th className="px-3 py-2 font-medium">部門</th>
+                  <th className="px-3 py-2 font-medium">プロジェクト</th>
                   <th className="px-3 py-2 font-medium">摘要</th>
                   <th className="px-3 py-2 text-right font-medium">金額</th>
                   {canEdit ? <th className="px-3 py-2 font-medium">操作</th> : null}
@@ -317,6 +401,12 @@ export default async function TransactionsPage({
                         </span>
                       )}
                     </td>
+                    <td className="px-3 py-3 whitespace-nowrap text-slate-600">
+                      {transaction.department?.name ?? ""}
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap text-slate-600">
+                      {transaction.project?.name ?? ""}
+                    </td>
                     <td className="max-w-md px-3 py-3">{transaction.description ?? ""}</td>
                     <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">
                       {transaction.type === "INCOME" ? "+" : "-"}¥{formatMoney(transaction.amount)}
@@ -335,7 +425,7 @@ export default async function TransactionsPage({
                 ))}
                 {!transactions.length ? (
                   <tr>
-                    <td colSpan={canEdit ? 6 : 5} className="px-3 py-8 text-center text-slate-500">
+                    <td colSpan={canEdit ? 8 : 7} className="px-3 py-8 text-center text-slate-500">
                       条件に一致する明細がありません。
                     </td>
                   </tr>

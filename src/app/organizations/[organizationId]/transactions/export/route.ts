@@ -29,12 +29,14 @@ export async function GET(
     q: url.searchParams.get("q") ?? "",
     type: url.searchParams.get("type") ?? "",
     categoryId: url.searchParams.get("categoryId") ?? "",
+    departmentId: url.searchParams.get("departmentId") ?? "",
+    projectId: url.searchParams.get("projectId") ?? "",
     from: url.searchParams.get("from") ?? "",
     to: url.searchParams.get("to") ?? "",
   });
   const transactions = await prisma.transaction.findMany({
     where,
-    include: { category: true },
+    include: { category: true, department: true, project: true },
     orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }, { id: "asc" }],
   });
   const safeOrganizationId = organizationId.replace(/[^A-Za-z0-9._-]/g, "_");

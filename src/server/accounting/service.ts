@@ -1,6 +1,7 @@
 import { Prisma, TransactionType } from "@prisma/client";
 import type { Category, Transaction } from "@prisma/client";
 import { recordAuditEvent } from "@/server/audit";
+import { resolveDepartment, resolveProject } from "@/server/management-units/service";
 import { prisma } from "@/server/db/prisma";
 import { requireOrganizationAccess } from "@/server/rbac";
 import {
@@ -38,6 +39,8 @@ function transactionSnapshot(transaction: Transaction): Prisma.InputJsonValue {
     amount: transaction.amount.toString(),
     currency: transaction.currency,
     categoryId: transaction.categoryId,
+    departmentId: transaction.departmentId,
+    projectId: transaction.projectId,
     description: transaction.description,
   };
 }
@@ -209,11 +212,15 @@ export async function createTransaction(
   return prisma.$transaction(async (tx) => {
     await requireOrganizationCurrency(tx, organizationId, normalized.currency);
     await resolveCategory(tx, organizationId, normalized.categoryId, normalized.type);
+    await resolveDepartment(tx, organizationId, normalized.departmentId);
+    await resolveProject(tx, organizationId, normalized.projectId);
 
     const transaction = await tx.transaction.create({
       data: {
         organizationId,
         categoryId: normalized.categoryId,
+        departmentId: normalized.departmentId,
+        projectId: normalized.projectId,
         type: normalized.type,
         occurredOn: normalized.occurredOn,
         amount: normalized.amount,
@@ -260,11 +267,19 @@ export async function updateTransaction(
     await resolveCategory(tx, organizationId, normalized.categoryId, normalized.type, {
       allowInactive: normalized.categoryId === existing.categoryId,
     });
+    await resolveDepartment(tx, organizationId, normalized.departmentId, {
+      allowInactive: normalized.departmentId === existing.departmentId,
+    });
+    await resolveProject(tx, organizationId, normalized.projectId, {
+      allowInactive: normalized.projectId === existing.projectId,
+    });
 
     const transaction = await tx.transaction.update({
       where: { id: existing.id },
       data: {
         categoryId: normalized.categoryId,
+        departmentId: normalized.departmentId,
+        projectId: normalized.projectId,
         type: normalized.type,
         occurredOn: normalized.occurredOn,
         amount: normalized.amount,

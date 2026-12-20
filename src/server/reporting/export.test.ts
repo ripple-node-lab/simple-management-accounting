@@ -25,13 +25,17 @@ describe("transactionsToCsv", () => {
         currency: "JPY",
         description: "電車, バス",
         category: { name: "交通費" },
+        department: { name: "営業部" },
+        project: { name: "新サービス開発" },
         sourceImportBatchId: "batch-1",
       },
     ]);
 
-    expect(csv).toContain("日付,収支区分,金額,通貨,分類,摘要,明細ID,取込バッチID");
     expect(csv).toContain(
-      '2026-12-01,支出,1234.5000,JPY,交通費,"電車, バス",transaction-1,batch-1',
+      "日付,収支区分,金額,通貨,分類,部門,プロジェクト,摘要,明細ID,取込バッチID",
+    );
+    expect(csv).toContain(
+      '2026-12-01,支出,1234.5000,JPY,交通費,営業部,新サービス開発,"電車, バス",transaction-1,batch-1',
     );
   });
 });

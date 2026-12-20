@@ -42,6 +42,20 @@ export default async function EditTransactionPage({
     },
     orderBy: [{ type: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
   });
+  const departments = await prisma.department.findMany({
+    where: {
+      organizationId,
+      OR: [{ isActive: true }, { id: transaction.departmentId ?? "" }],
+    },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
+  const projects = await prisma.project.findMany({
+    where: {
+      organizationId,
+      OR: [{ isActive: true }, { id: transaction.projectId ?? "" }],
+    },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
   const auditEvents = hasMinimumRole(membership.role, "ADMIN")
     ? await prisma.auditEvent.findMany({
         where: { organizationId, entityType: "transaction", entityId: transaction.id },
@@ -140,6 +154,40 @@ export default async function EditTransactionPage({
                 ))}
               </select>
             </label>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="text-sm font-medium">
+                部門（任意）
+                <select
+                  name="departmentId"
+                  defaultValue={transaction.departmentId ?? ""}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  <option value="">なし</option>
+                  {departments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                      {department.isActive ? "" : "（無効）"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm font-medium">
+                プロジェクト（任意）
+                <select
+                  name="projectId"
+                  defaultValue={transaction.projectId ?? ""}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
+                >
+                  <option value="">なし</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                      {project.isActive ? "" : "（無効）"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <label className="text-sm font-medium">
               摘要
               <textarea

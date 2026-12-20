@@ -36,3 +36,32 @@ describe("buildTransactionWhere", () => {
     },
   );
 });
+
+describe("buildTransactionWhere management unit filters", () => {
+  it("filters by department and project ids", () => {
+    const where = buildTransactionWhere("org-1", {
+      departmentId: "dept-1",
+      projectId: "proj-1",
+    });
+
+    expect(where.departmentId).toBe("dept-1");
+    expect(where.projectId).toBe("proj-1");
+  });
+
+  it("filters unassigned department and project with sentinel values", () => {
+    const where = buildTransactionWhere("org-1", {
+      departmentId: "unassigned",
+      projectId: "unassigned",
+    });
+
+    expect(where.departmentId).toBeNull();
+    expect(where.projectId).toBeNull();
+  });
+
+  it("ignores empty department and project filters", () => {
+    const where = buildTransactionWhere("org-1", { departmentId: "", projectId: "" });
+
+    expect(where.departmentId).toBeUndefined();
+    expect(where.projectId).toBeUndefined();
+  });
+});

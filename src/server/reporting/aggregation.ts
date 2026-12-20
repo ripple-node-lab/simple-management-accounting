@@ -6,7 +6,72 @@ export type AggregatableTransaction = {
   amount: Prisma.Decimal | string;
   categoryId: string | null;
   category?: { name: string } | null;
+  departmentId?: string | null;
+  department?: { name: string } | null;
+  projectId?: string | null;
+  project?: { name: string } | null;
 };
+
+export type ManagementUnitAggregate = {
+  key: string;
+  unitId: string | null;
+  unitName: string | null;
+  income: Prisma.Decimal;
+  expense: Prisma.Decimal;
+  balance: Prisma.Decimal;
+  transactionCount: number;
+};
+
+export function aggregateByManagementUnit(
+  transactions: AggregatableTransaction[],
+  dimension: "department" | "project",
+): ManagementUnitAggregate[] {
+  const idField = dimension === "department" ? "departmentId" : "projectId";
+  const nameField = dimension === "department" ? "department" : "project";
+  const map = new Map<string, ManagementUnitAggregate>();
+
+  for (const transaction of transactions) {
+    const unitId = transaction[idField] ?? null;
+    const key = unitId ?? "unassigned";
+    const existing = map.get(key) ?? {
+      key,
+      unitId,
+      unitName: transaction[nameField]?.name ?? null,
+      income: new Prisma.Decimal(0),
+      expense: new Prisma.Decimal(0),
+      balance: new Prisma.Decimal(0),
+      transactionCount: 0,
+    };
+    const amount = new Prisma.Decimal(transaction.amount.toString());
+    if (transaction.type === "INCOME") {
+      existing.income = existing.income.plus(amount);
+    } else {
+      existing.expense = existing.expense.plus(amount);
+    }
+    existing.balance = existing.income.minus(existing.expense);
+    existing.transactionCount += 1;
+    map.set(key, existing);
+  }
+
+  return [...map.values()].sort((left, right) => {
+    if (left.unitId === null && right.unitId !== null) {
+      return 1;
+    }
+    if (left.unitId !== null && right.unitId === null) {
+      return -1;
+    }
+    const amountOrder = right.expense.plus(right.income).comparedTo(left.expense.plus(left.income));
+    if (amountOrder !== 0) {
+      return amountOrder;
+    }
+    const leftName = left.unitName ?? "";
+    const rightName = right.unitName ?? "";
+    if (leftName === rightName) {
+      return 0;
+    }
+    return leftName < rightName ? -1 : 1;
+  });
+}
 
 export type MonthlyAggregate = {
   month: string;

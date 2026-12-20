@@ -100,6 +100,27 @@ try {
     });
   }
 
+  const departments = [
+    { id: "seed-department-sales", name: "営業部", sortOrder: 10 },
+    { id: "seed-department-development", name: "開発部", sortOrder: 20 },
+  ];
+  for (const department of departments) {
+    await prisma.department.upsert({
+      where: { id: department.id },
+      update: { name: department.name, sortOrder: department.sortOrder, isActive: true },
+      create: { ...department, organizationId: organization.id },
+    });
+  }
+
+  const projects = [{ id: "seed-project-new-service", name: "新サービス開発", sortOrder: 10 }];
+  for (const project of projects) {
+    await prisma.project.upsert({
+      where: { id: project.id },
+      update: { name: project.name, sortOrder: project.sortOrder, isActive: true },
+      create: { ...project, organizationId: organization.id },
+    });
+  }
+
   const owner = usersByEmail.get("owner@example.com");
   const transactions = [
     {
@@ -109,6 +130,8 @@ try {
       amount: "300000",
       currency: "JPY",
       categoryId: "seed-category-sales",
+      departmentId: "seed-department-sales",
+      projectId: null,
       description: "12月分サービス売上",
     },
     {
@@ -118,6 +141,8 @@ try {
       amount: "12500",
       currency: "JPY",
       categoryId: "seed-category-transport",
+      departmentId: "seed-department-sales",
+      projectId: "seed-project-new-service",
       description: "営業訪問の交通費",
     },
     {
@@ -127,6 +152,8 @@ try {
       amount: "3200",
       currency: "JPY",
       categoryId: null,
+      departmentId: null,
+      projectId: null,
       description: "未分類の少額支出",
     },
   ];
@@ -139,6 +166,8 @@ try {
         occurredOn: transaction.occurredOn,
         amount: transaction.amount,
         categoryId: transaction.categoryId,
+        departmentId: transaction.departmentId ?? null,
+        projectId: transaction.projectId ?? null,
         description: transaction.description,
       },
       create: {

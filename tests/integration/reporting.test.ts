@@ -88,7 +88,7 @@ describe("reporting aggregation integration", () => {
       amount: "8888",
     });
 
-    const aggregation = await getDashboardAggregation(viewerId, organization.id, "2026-12");
+    const { aggregation } = await getDashboardAggregation(viewerId, organization.id, "2026-12");
 
     expect(aggregation.currentMonth.transactionCount).toBe(3);
     expect(aggregation.currentMonth.income.toString()).toBe("1000.25");
@@ -124,7 +124,11 @@ describe("reporting aggregation integration", () => {
       description: "集計反映テスト",
     });
 
-    const before = await getDashboardAggregation(ownerId, organization.id, "2026-12");
+    const { aggregation: before } = await getDashboardAggregation(
+      ownerId,
+      organization.id,
+      "2026-12",
+    );
     expect(before.currentMonth.expense.toString()).toBe("1000");
 
     await updateTransaction(ownerId, organization.id, transaction.id, {
@@ -134,7 +138,11 @@ describe("reporting aggregation integration", () => {
       description: "集計反映テスト",
     });
 
-    const after = await getDashboardAggregation(ownerId, organization.id, "2026-12");
+    const { aggregation: after } = await getDashboardAggregation(
+      ownerId,
+      organization.id,
+      "2026-12",
+    );
     expect(after.currentMonth.expense.toString()).toBe("1400.25");
     expect(after.currentMonth.balance.toString()).toBe("-1400.25");
   });

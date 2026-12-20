@@ -118,7 +118,9 @@ test.describe("dashboard and export", () => {
     expect(path).toBeTruthy();
     const csv = await readFile(path!, "utf8");
 
-    expect(csv).toContain("日付,収支区分,金額,通貨,分類,摘要,明細ID,取込バッチID");
+    expect(csv).toContain(
+      "日付,収支区分,金額,通貨,分類,部門,プロジェクト,摘要,明細ID,取込バッチID",
+    );
     expect(csv).toContain(`${stem}-対象`);
     expect(csv).toContain("3210.25");
     expect(csv).not.toContain(`${stem}-範囲外`);

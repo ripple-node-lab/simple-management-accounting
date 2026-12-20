@@ -15,6 +15,8 @@ export type TransactionInput = {
   occurredOn: string;
   amount: string;
   categoryId?: string | null;
+  departmentId?: string | null;
+  projectId?: string | null;
   currency?: string | null;
   description?: string | null;
 };
@@ -24,6 +26,8 @@ export type NormalizedTransactionInput = {
   occurredOn: Date;
   amount: Prisma.Decimal;
   categoryId: string | null;
+  departmentId: string | null;
+  projectId: string | null;
   currency: string;
   description: string | null;
 };
@@ -124,6 +128,8 @@ export function normalizeTransactionInput(input: TransactionInput): NormalizedTr
     occurredOn: parseOccurredOnInput(input.occurredOn),
     amount: parseMoneyInput(input.amount),
     categoryId: input.categoryId?.trim() || null,
+    departmentId: input.departmentId?.trim() || null,
+    projectId: input.projectId?.trim() || null,
     currency: normalizeCurrencyInput(input.currency),
     description: description || null,
   };
