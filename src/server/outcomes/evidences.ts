@@ -67,8 +67,16 @@ export async function addOutcomeEvidence(
     inputError("INVALID_CONTENT", "内容は500文字以内にしてください。");
   }
   const url = input.url?.trim() || null;
-  if (url && !/^https?:\/\/.+/.test(url)) {
-    inputError("INVALID_URL", "URLはhttpまたはhttpsで入力してください。");
+  if (url) {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      inputError("INVALID_URL", "URLの形式が不正です。");
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      inputError("INVALID_URL", "URLはhttpまたはhttpsで入力してください。");
+    }
   }
   if (input.kind === "LINK" && !url) {
     inputError("INVALID_URL", "リンクの場合はURLを入力してください。");
