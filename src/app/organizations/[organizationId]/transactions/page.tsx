@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { CategorySuggest } from "@/components/ai/category-suggest";
+import { isAiConfigured } from "@/server/ai/client";
+import { getAiSettings } from "@/server/ai/settings";
 import { Prisma, TransactionType } from "@prisma/client";
 import { createTransactionAction } from "@/server/accounting/actions";
 import { buildTransactionWhere } from "@/server/accounting/filters";
@@ -29,8 +32,10 @@ export default async function TransactionsPage({
 }) {
   const { organizationId } = await params;
   const query = await searchParams;
-  const { membership } = await requireOrganizationSession(organizationId);
+  const { session, membership } = await requireOrganizationSession(organizationId);
   const canEdit = hasMinimumRole(membership.role, "EDITOR");
+  const aiSettings = canEdit ? await getAiSettings(session.user.id, organizationId) : null;
+  const showAiAssist = Boolean(canEdit && aiSettings?.aiEnabled && isAiConfigured());
   const organization = await prisma.organization.findUniqueOrThrow({
     where: { id: organizationId },
     select: { name: true, defaultCurrency: true },
@@ -272,6 +277,7 @@ export default async function TransactionsPage({
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
                 />
               </label>
+              {showAiAssist ? <CategorySuggest organizationId={organizationId} /> : null}
               <div className="lg:col-span-6">
                 <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
                   登録する

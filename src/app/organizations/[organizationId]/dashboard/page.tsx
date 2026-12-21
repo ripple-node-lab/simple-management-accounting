@@ -13,6 +13,10 @@ import {
 import { getDashboardAggregation } from "@/server/reporting/service";
 import { getBudgetVariance } from "@/server/budgets/service";
 import { formatPercent } from "@/lib/format";
+import { DashboardInsights } from "@/components/ai/dashboard-insights";
+import { isAiConfigured } from "@/server/ai/client";
+import { getAiSettings } from "@/server/ai/settings";
+import { hasMinimumRole } from "@/server/rbac/roles";
 
 const typeLabels: Record<TransactionType, string> = {
   INCOME: "収入",
@@ -70,7 +74,11 @@ export default async function DashboardPage({
 }) {
   const { organizationId } = await params;
   const query = await searchParams;
-  const { session } = await requireOrganizationSession(organizationId);
+  const { session, membership } = await requireOrganizationSession(organizationId);
+  const aiSettings = await getAiSettings(session.user.id, organizationId);
+  const showAiAssist = Boolean(
+    aiSettings.aiEnabled && isAiConfigured() && hasMinimumRole(membership.role, "EDITOR"),
+  );
   const requestedMonth = firstParam(query.month);
   let selectedMonth = currentMonthJst();
   let monthError = "";
@@ -292,6 +300,13 @@ export default async function DashboardPage({
               同条件でCSVエクスポート
             </Link>
           </p>
+          {showAiAssist ? (
+            <DashboardInsights
+              key={selectedMonth}
+              organizationId={organizationId}
+              month={selectedMonth}
+            />
+          ) : null}
         </section>
 
         {aggregation.currentMonth.transactionCount === 0 ? (
