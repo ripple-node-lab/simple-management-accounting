@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { hasMinimumRole } from "@/server/rbac/roles";
 import { outcomeKindLabels } from "@/server/outcomes/validation";
+import { conflictSignalKindLabels, detectConflictsOfInterest } from "@/server/trust/conflicts";
 
 function firstParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
@@ -31,7 +32,7 @@ export default async function TrustEventsPage({
   const { organizationId } = await params;
   const query = await searchParams;
   const { session, membership } = await requireOrganizationSession(organizationId);
-  const [events, members, outcomes] = await Promise.all([
+  const [events, members, outcomes, conflictSignals] = await Promise.all([
     listTrustEvents(session.user.id, organizationId),
     prisma.membership.findMany({
       where: { organizationId },
@@ -43,6 +44,7 @@ export default async function TrustEventsPage({
       orderBy: { createdAt: "desc" },
       select: { id: true, title: true, kind: true, createdAt: true },
     }),
+    detectConflictsOfInterest(session.user.id, organizationId),
   ]);
   const canEdit = hasMinimumRole(membership.role, "EDITOR");
   const isAdmin = hasMinimumRole(membership.role, "ADMIN");
@@ -69,6 +71,25 @@ export default async function TrustEventsPage({
           <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
             {firstParam(query.success)}
           </p>
+        ) : null}
+
+        {conflictSignals.length > 0 ? (
+          <section className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
+            <h2 className="text-lg font-semibold text-amber-900">利益相反の可能性（自動検出）</h2>
+            <p className="mt-1 text-xs text-amber-800">
+              ルールベースの自動検出による参考情報です。誤検出や見落としがありえます。記録の非表示やペナルティには利用されず、判断は利用者に委ねられます。
+            </p>
+            <ul className="mt-2 space-y-1">
+              {conflictSignals.map((signal, index) => (
+                <li key={index} className="text-sm text-amber-900">
+                  <span className="mr-1 rounded-full bg-amber-200 px-2 py-0.5 text-xs font-semibold">
+                    {conflictSignalKindLabels[signal.kind]}
+                  </span>
+                  {signal.detail}
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
 
         <section className="mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
