@@ -250,7 +250,11 @@ describe("AI補助機能", () => {
 
   it("MINIMALスコープでは分類候補を利用できない（摘要が送信できないため）", async () => {
     const { ownerId, organizationId } = await setupEnabledOrg("minimal-suggest", "MINIMAL");
-    await createCategory(ownerId, organizationId, { name: "通信費", type: "EXPENSE", sortOrder: "10" });
+    await createCategory(ownerId, organizationId, {
+      name: "通信費",
+      type: "EXPENSE",
+      sortOrder: "10",
+    });
     let called = false;
     setAiFetcherForTest(async () => {
       called = true;
@@ -264,7 +268,11 @@ describe("AI補助機能", () => {
 
   it("分類候補: suggestionsが配列でない応答でもクラッシュせずrawContentに回す", async () => {
     const { ownerId, organizationId } = await setupEnabledOrg("notarray");
-    await createCategory(ownerId, organizationId, { name: "通信費", type: "EXPENSE", sortOrder: "10" });
+    await createCategory(ownerId, organizationId, {
+      name: "通信費",
+      type: "EXPENSE",
+      sortOrder: "10",
+    });
     setAiFetcherForTest(async () => JSON.stringify({ suggestions: { category: "通信費" } }));
     const result = await suggestCategoryForTransaction(ownerId, organizationId, {
       memo: "携帯代",
