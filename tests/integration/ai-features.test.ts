@@ -244,6 +244,34 @@ describe("AI補助機能", () => {
     });
     await detectMonthlyAnomalies(ownerId, organizationId, "2026-01");
     expect(sentMessages).not.toContain("秘密の仕入先");
+    // 個別明細（金額・取引日）は集計値ではないためMINIMALでは送信しない
+    expect(sentMessages).not.toContain("2026-01-10");
+  });
+
+  it("MINIMALスコープでは分類候補を利用できない（摘要が送信できないため）", async () => {
+    const { ownerId, organizationId } = await setupEnabledOrg("minimal-suggest", "MINIMAL");
+    await createCategory(ownerId, organizationId, { name: "通信費", type: "EXPENSE", sortOrder: "10" });
+    let called = false;
+    setAiFetcherForTest(async () => {
+      called = true;
+      return "";
+    });
+    await expect(
+      suggestCategoryForTransaction(ownerId, organizationId, { memo: "携帯代", type: "EXPENSE" }),
+    ).rejects.toMatchObject({ code: "AI_SCOPE_INSUFFICIENT" });
+    expect(called).toBe(false);
+  });
+
+  it("分類候補: suggestionsが配列でない応答でもクラッシュせずrawContentに回す", async () => {
+    const { ownerId, organizationId } = await setupEnabledOrg("notarray");
+    await createCategory(ownerId, organizationId, { name: "通信費", type: "EXPENSE", sortOrder: "10" });
+    setAiFetcherForTest(async () => JSON.stringify({ suggestions: { category: "通信費" } }));
+    const result = await suggestCategoryForTransaction(ownerId, organizationId, {
+      memo: "携帯代",
+      type: "EXPENSE",
+    });
+    expect(result.suggestions).toHaveLength(0);
+    expect(result.rawContent).toContain("通信費");
   });
 
   it("AI無効の組織では全機能が拒否される", async () => {

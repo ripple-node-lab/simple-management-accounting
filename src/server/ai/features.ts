@@ -33,6 +33,14 @@ export async function suggestCategoryForTransaction(
   input: { memo: string; type: string },
 ): Promise<{ suggestions: CategorySuggestion[]; rawContent: string | null }> {
   const { dataScope } = await requireAiEnabled(userId, organizationId);
+  if (dataScope === "MINIMAL") {
+    // 摘要は自由記述でありMINIMALでは送信されないため、この機能は成立しない。
+    // 意味のない送信と紛らわしい候補を防ぐため明示的に拒否する
+    inputError(
+      "AI_SCOPE_INSUFFICIENT",
+      "分類候補は摘要を送信する必要があるため、送信範囲が「標準」の場合のみ利用できます。",
+    );
+  }
   if (!["INCOME", "EXPENSE"].includes(input.type)) {
     inputError("INVALID_TYPE", "収支区分を選択してください。");
   }
@@ -66,7 +74,8 @@ export async function suggestCategoryForTransaction(
   });
   const parsed = extractJson<{ suggestions?: CategorySuggestion[] }>(content);
   const validNames = new Set(categories.map((category) => category.name));
-  const suggestions = (parsed?.suggestions ?? [])
+  const rawSuggestions = parsed?.suggestions;
+  const suggestions = (Array.isArray(rawSuggestions) ? rawSuggestions : [])
     .filter(
       (suggestion) =>
         typeof suggestion?.category === "string" &&
@@ -195,7 +204,12 @@ export async function explainMonthlyVariance(
         },
       },
       freeText: {
-        topMemos: current.topTransactions.map((transaction) => transaction.memo).filter(Boolean),
+        topTransactions: current.topTransactions.map((transaction) => ({
+          amount: transaction.amount,
+          type: transaction.type,
+          categoryName: transaction.categoryName,
+          memo: transaction.memo,
+        })),
       },
     },
     systemPrompt:
@@ -232,15 +246,17 @@ export async function detectMonthlyAnomalies(
         incomeTotal: current.incomeTotal,
         expenseTotal: current.expenseTotal,
         byCategory: current.byCategory,
-        topAmounts: current.topTransactions.map((transaction) => ({
+      },
+      // 個別明細は集計値ではなく取引単位の情報なので自由記述側に含め、
+      // MINIMALでは送信されない。摘要と金額の対応が分かるよう1件ずつまとめる
+      freeText: {
+        topTransactions: current.topTransactions.map((transaction) => ({
           amount: transaction.amount,
           type: transaction.type,
           categoryName: transaction.categoryName,
           occurredOn: transaction.occurredOn,
+          memo: transaction.memo,
         })),
-      },
-      freeText: {
-        topMemos: current.topTransactions.map((transaction) => transaction.memo).filter(Boolean),
       },
     },
     systemPrompt:
