@@ -139,7 +139,11 @@ describe("利益相反の自動検出", () => {
     const outcome = await prisma.outcome.create({
       data: { organizationId, title: "成果Z", kind: "KNOWLEDGE", createdById: skewed },
     });
-    const evalData = (evaluatorId: string, rating: "LOW" | "MEDIUM" | "HIGH") => ({
+    const evalData = (
+      evaluatorId: string,
+      evaluatorName: string,
+      rating: "LOW" | "MEDIUM" | "HIGH",
+    ) => ({
       outcomeId: outcome.id,
       axis: "ORIGINALITY" as const,
       rating,
@@ -147,23 +151,69 @@ describe("利益相反の自動検出", () => {
       evaluatedOn: new Date("2026-01-15"),
       evaluatorId,
       evaluatorKind: "THIRD_PARTY" as const,
+      evaluatorName,
     });
     await prisma.outcomeEvaluation.createMany({
       data: [
-        evalData(skewed, "HIGH"),
-        evalData(skewed, "HIGH"),
-        evalData(skewed, "HIGH"),
-        evalData(mixed, "HIGH"),
-        evalData(mixed, "HIGH"),
-        evalData(mixed, "MEDIUM"),
-        evalData(few, "HIGH"),
-        evalData(few, "HIGH"),
+        evalData(skewed, "評価者甲", "HIGH"),
+        evalData(skewed, "評価者甲", "HIGH"),
+        evalData(skewed, "評価者甲", "HIGH"),
+        evalData(mixed, "評価者乙", "HIGH"),
+        evalData(mixed, "評価者乙", "HIGH"),
+        evalData(mixed, "評価者乙", "MEDIUM"),
+        evalData(few, "評価者丙", "HIGH"),
+        evalData(few, "評価者丙", "HIGH"),
       ],
     });
     const signals = await detectConflictsOfInterest(skewed, organizationId);
     const skew = signals.filter((signal) => signal.kind === "RATING_SKEW");
     expect(skew).toHaveLength(1);
-    expect(skew[0].detail).toContain("User skew-0");
+    expect(skew[0].detail).toContain("評価者甲");
+  });
+
+  it("評価の偏り: 代理入力では入力担当者ではなく評価者名で集計する", async () => {
+    const { organizationId, memberIds } = await setupOrg("proxy", 2);
+    const [inputter, other] = memberIds;
+    const outcome = await prisma.outcome.create({
+      data: { organizationId, title: "成果W", kind: "KNOWLEDGE", createdById: other },
+    });
+    const evalData = (
+      evaluatorId: string,
+      evaluatorName: string,
+      rating: "LOW" | "MEDIUM" | "HIGH",
+    ) => ({
+      outcomeId: outcome.id,
+      axis: "ORIGINALITY" as const,
+      rating,
+      rationale: "テスト用",
+      evaluatedOn: new Date("2026-01-15"),
+      evaluatorId,
+      evaluatorKind: "THIRD_PARTY" as const,
+      evaluatorName,
+    });
+    // 同じ入力担当者が別々の評価者の「高」を入力 → 入力担当者に帰属させないので検出しない
+    await prisma.outcomeEvaluation.createMany({
+      data: [
+        evalData(inputter, "評価者A", "HIGH"),
+        evalData(inputter, "評価者B", "HIGH"),
+        evalData(inputter, "評価者C", "HIGH"),
+      ],
+    });
+    let signals = await detectConflictsOfInterest(inputter, organizationId);
+    expect(signals.filter((signal) => signal.kind === "RATING_SKEW")).toHaveLength(0);
+
+    // 逆に同一評価者の評価を別の担当者が入力しても検出する
+    await prisma.outcomeEvaluation.createMany({
+      data: [
+        evalData(inputter, "評価者D", "HIGH"),
+        evalData(other, "評価者D", "HIGH"),
+        evalData(inputter, "評価者D", "HIGH"),
+      ],
+    });
+    signals = await detectConflictsOfInterest(inputter, organizationId);
+    const skew = signals.filter((signal) => signal.kind === "RATING_SKEW");
+    expect(skew).toHaveLength(1);
+    expect(skew[0].detail).toContain("評価者D");
   });
 
   it("自己評価への依存: 3件中2件以上が自己評価なら検出し、少数なら対象外", async () => {

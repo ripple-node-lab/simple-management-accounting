@@ -47,6 +47,7 @@ export async function detectConflictsOfInterest(
         outcomeId: true,
         evaluatorId: true,
         evaluatorKind: true,
+        evaluatorName: true,
         rating: true,
       },
     }),
@@ -106,11 +107,8 @@ export async function detectConflictsOfInterest(
       noteInterest(event.evaluatorId, event.outcomeId);
     }
   }
-  for (const evaluation of outcomeEvaluations) {
-    if (evaluation.evaluatorKind === "THIRD_PARTY") {
-      noteInterest(evaluation.evaluatorId, evaluation.outcomeId);
-    }
-  }
+  // 成果の定性評価は代理入力がありうる（evaluatorIdは入力担当者で評価者本人とは限らない）ため、
+  // 成果への利害の検出には使わない。評価者名は自由記述で利用者と確実に対応づけられない
   for (const [key, count] of interestCases) {
     const [evaluatorId, outcomeId] = key.split("|");
     const outcome = outcomeById.get(outcomeId);
@@ -121,24 +119,36 @@ export async function detectConflictsOfInterest(
     });
   }
 
-  // 3. 評価の偏り: 第三者評価が一定数以上ありすべて最高評価の評価者
+  // 3. 評価の偏り: 第三者評価が一定数以上ありすべて最高評価の評価者。
+  // 評価者名（自由記述だが実際の評価者を示す）で集計する。evaluatorIdは入力担当者であり評価者本人とは限らない
   const ratingsByEvaluator = new Map<string, string[]>();
   for (const evaluation of outcomeEvaluations) {
-    if (evaluation.evaluatorKind === "THIRD_PARTY" && evaluation.evaluatorId) {
-      const list = ratingsByEvaluator.get(evaluation.evaluatorId) ?? [];
+    if (evaluation.evaluatorKind === "THIRD_PARTY" && evaluation.evaluatorName) {
+      const key = evaluation.evaluatorName.trim().toLowerCase();
+      if (!key) {
+        continue;
+      }
+      const list = ratingsByEvaluator.get(key) ?? [];
       list.push(evaluation.rating);
-      ratingsByEvaluator.set(evaluation.evaluatorId, list);
+      ratingsByEvaluator.set(key, list);
     }
   }
-  for (const [evaluatorId, ratings] of ratingsByEvaluator) {
+  for (const [evaluatorKey, ratings] of ratingsByEvaluator) {
     if (
       ratings.length >= RATING_SKEW_MIN_EVALUATIONS &&
       ratings.every((rating) => rating === "HIGH")
     ) {
+      const displayName = outcomeEvaluations
+        .find(
+          (evaluation) =>
+            evaluation.evaluatorKind === "THIRD_PARTY" &&
+            evaluation.evaluatorName?.trim().toLowerCase() === evaluatorKey,
+        )
+        ?.evaluatorName?.trim();
       signals.push({
         kind: "RATING_SKEW",
-        userNames: [nameOf(evaluatorId)],
-        detail: `${nameOf(evaluatorId)}の第三者による定性評価${ratings.length}件がすべて「高」です。`,
+        userNames: [displayName ?? evaluatorKey],
+        detail: `${displayName ?? evaluatorKey}の第三者による定性評価${ratings.length}件がすべて「高」です。`,
       });
     }
   }
