@@ -102,7 +102,11 @@ describe("AI補助機能", () => {
 
   it("分類候補: JSONとして解釈できない応答はrawContentに回す", async () => {
     const { ownerId, organizationId } = await setupEnabledOrg("raw");
-    await createCategory(ownerId, organizationId, { name: "通信費", type: "EXPENSE", sortOrder: "10" });
+    await createCategory(ownerId, organizationId, {
+      name: "通信費",
+      type: "EXPENSE",
+      sortOrder: "10",
+    });
     setAiFetcherForTest(async () => "よくわかりませんが通信費かもしれません");
     const result = await suggestCategoryForTransaction(ownerId, organizationId, {
       memo: "携帯代",
@@ -120,7 +124,11 @@ describe("AI補助機能", () => {
       sortOrder: "10",
     });
     await prisma.category.update({ where: { id: inactive.id }, data: { isActive: false } });
-    await createCategory(ownerId, organizationId, { name: "通信費", type: "EXPENSE", sortOrder: "20" });
+    await createCategory(ownerId, organizationId, {
+      name: "通信費",
+      type: "EXPENSE",
+      sortOrder: "20",
+    });
     let sentMessages = "";
     setAiFetcherForTest(async (request) => {
       sentMessages = JSON.stringify(request.messages);
@@ -247,12 +255,16 @@ describe("AI補助機能", () => {
     await expect(
       suggestCategoryForTransaction(ownerId, organization.id, { memo: "x", type: "EXPENSE" }),
     ).rejects.toMatchObject({ code: "AI_DISABLED" });
-    await expect(explainMonthlyVariance(ownerId, organization.id, "2026-01")).rejects.toMatchObject({
-      code: "AI_DISABLED",
-    });
-    await expect(detectMonthlyAnomalies(ownerId, organization.id, "2026-01")).rejects.toMatchObject({
-      code: "AI_DISABLED",
-    });
+    await expect(explainMonthlyVariance(ownerId, organization.id, "2026-01")).rejects.toMatchObject(
+      {
+        code: "AI_DISABLED",
+      },
+    );
+    await expect(detectMonthlyAnomalies(ownerId, organization.id, "2026-01")).rejects.toMatchObject(
+      {
+        code: "AI_DISABLED",
+      },
+    );
   });
 
   it("閲覧権限のみの利用者はAI補助を利用できない", async () => {
