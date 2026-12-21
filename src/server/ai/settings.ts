@@ -35,6 +35,8 @@ export async function updateAiSettings(
     inputError("INVALID_SCOPE", "送信範囲を選択してください。");
   }
   return prisma.$transaction(async (tx) => {
+    // 同時保存で両方が同じ旧設定を「変更前」として記録する競合を防ぐため、組織行をロックして直列化する
+    await tx.$executeRaw`SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR UPDATE`;
     const before = await tx.organizationAiSettings.findUnique({ where: { organizationId } });
     const settings = await tx.organizationAiSettings.upsert({
       where: { organizationId },
