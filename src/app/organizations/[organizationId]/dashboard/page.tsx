@@ -233,6 +233,12 @@ export default async function DashboardPage({
             >
               判断記録
             </Link>
+            <Link
+              href={`/organizations/${organizationId}/settings/ai`}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-slate-50"
+            >
+              AI設定
+            </Link>
           </div>
         </header>
 

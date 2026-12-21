@@ -122,6 +122,23 @@ model Organization {
   trustEvents          TrustEvent[]
   trustDisputes        TrustDispute[]
   decisionRecords      DecisionRecord[]
+  aiSettings           OrganizationAiSettings?
+}
+
+enum AiDataScope {
+  MINIMAL
+  STANDARD
+}
+
+// AI分析補助の組織別設定。既定は無効・最小送信範囲（構想書: AIは無効化可能とし外部送信範囲を制御する）
+model OrganizationAiSettings {
+  id             String       @id @default(cuid())
+  organizationId String       @unique
+  aiEnabled      Boolean      @default(false)
+  dataScope      AiDataScope  @default(MINIMAL)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
 
 model Membership {
