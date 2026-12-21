@@ -301,7 +301,7 @@ export default async function DashboardPage({
             </Link>
           </p>
           {showAiAssist ? (
-            <DashboardInsights organizationId={organizationId} month={selectedMonth} />
+            <DashboardInsights key={selectedMonth} organizationId={organizationId} month={selectedMonth} />
           ) : null}
         </section>
 
